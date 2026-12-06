@@ -1,0 +1,681 @@
+# morning-fire
+
+morning-fire is a starter kit for one Cloudflare Worker in JavaScript. It contains a JSON API under `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature (D-45). The section [API](#api) gives its routes.
+
+The kit uses these libraries and tools (D-02):
+
+- Vite with `@cloudflare/vite-plugin`: the dev server and the build.
+- itty-router: the routes under `/api`.
+- zod: the validation of the input.
+- Zeg: commands and queries (CQRS).
+- durable-events: aggregates, events, and consumers, with a Durable Object as the event store.
+- durable-migrations: the SQL migrations of each read-model class.
+
+All source files and test files are JavaScript files. TypeScript only does a type check of the JavaScript (D-03, D-80).
+
+This file is for people (D-110). `AGENTS.md` is for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
+
+## Quick start
+
+You need Node.js `^22.13.0 || ^24.0.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.
+
+1. Make a project from the kit (D-06). To use the template, click "Use this template" on the GitHub page of `otar/morning-fire`. Then clone your new repository. To use `git clone`, clone the kit:
+
+   ```sh
+   git clone https://github.com/otar/morning-fire.git my-project
+   cd my-project
+   ```
+
+2. Install the dependencies:
+
+   ```sh
+   npm install
+   ```
+
+3. Start the dev server on `http://localhost:5173`:
+
+   ```sh
+   npm run dev
+   ```
+
+4. In a second terminal, register a user. The field `ulid` is optional. Without it, the Worker makes a new ULID (D-34).
+
+   ```sh
+   curl -i -X POST http://localhost:5173/api/users \
+     -H 'content-type: application/json' \
+     -d '{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"a@example.com"}'
+   ```
+
+   The response gets status 201 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456"}`.
+
+5. Change the email address of the user:
+
+   ```sh
+   curl -i -X PUT http://localhost:5173/api/users/01KBY8Z3J5R7T9VWXYZ0123456/email \
+     -H 'content-type: application/json' \
+     -d '{"email":"b@example.com"}'
+   ```
+
+   The response gets status 204 and has no body.
+
+6. Get the user:
+
+   ```sh
+   curl -i http://localhost:5173/api/users/01KBY8Z3J5R7T9VWXYZ0123456
+   ```
+
+   The response gets status 200 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com"}`.
+
+The page `http://localhost:5173/` describes the API (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, after step 5, if you do step 4 again, the response gets status 409, because the email address is different (D-36).
+
+## Scripts
+
+Run each script with `npm run <name>`.
+
+| Script | Shell command | Description |
+| --- | --- | --- |
+| `dev` | `vite dev` | Starts the dev server on `http://localhost:5173`. |
+| `build` | `vite build` | Writes the Worker and the static assets to `dist/`. |
+| `preview` | `vite preview` | Runs the build output in workerd. |
+| `deploy` | `vite build && wrangler deploy` | Builds the Worker and deploys it. This is the manual deploy (D-91). |
+| `test` | `vitest run` | Runs all tests in workerd (D-85). |
+| `coverage` | `vitest run --coverage` | Writes the coverage report to `coverage/` (D-87). |
+| `lint` | `eslint --max-warnings 0 .` | Runs ESLint. One warning makes the script fail (D-84). |
+| `format` | `prettier --write .` | Changes the layout of all files with Prettier. |
+| `format:check` | `prettier --check .` | Does the format check (D-82, D-119). |
+| `typecheck` | `tsc --noEmit -p jsconfig.json` | Does the type check (D-80). |
+| `types` | `wrangler types` | Writes `worker-configuration.d.ts` again (D-81). |
+| `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
+| `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
+
+The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push and each pull request (D-90).
+
+## Architecture
+
+Each library has one job (D-20):
+
+| Library | Job |
+| --- | --- |
+| itty-router | Finds the route for a request under `/api`. |
+| zod | Validates the input of a route. |
+| Zeg | Dispatches each write as a command and each read as a query. |
+| durable-events | Keeps the events of the aggregates, and delivers new events to the consumers. |
+| durable-migrations | Runs the migrations of each read-model class. |
+
+The flow of a write and a read in the example (D-27):
+
+```text
+POST /api/users
+  -> itty-router -> route function
+  -> zod validates the body
+  -> command(new RegisterUser({ userUlid, email }))
+  -> Zeg middleware: logDispatch, background, traceDispatch
+  -> RegisterUserHandler: UserAggregateRoot.start(userUlid).register(email).save()
+       (a repeated ULID: D-36)
+       -> EventStore (Durable Object of durable-events) stores UserRegistered
+       -> the consumers run in the same request:
+            10-UsersProjection      -> UsersReadModel (Durable Object with durable-migrations)
+            50-WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
+  -> 201 { "ulid": "..." }
+
+GET /api/users/:ulid
+  -> itty-router -> route function
+  -> pathUlid(): the isUlid() check of the path ULID (D-35)
+  -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
+  -> 200 { "ulid": "...", "email": "..." }
+```
+
+Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
+
+The Worker has these Durable Object classes (D-61):
+
+- `EventStore` of durable-events, with the binding `EVENT_STORE`.
+- The read-model class `UsersReadModel`, with the binding `USERS_READ_MODEL`.
+
+A cron trigger calls `scheduled()` every 5 minutes. `scheduled()` calls `redeliver()` for the stopped deliveries. If `stats()` shows stopped deliveries, `scheduled()` writes a warning (D-79).
+
+Each log line of the kit code is one JSON object. Workers Logs is on, and traces are off (D-77).
+
+The docs of the libraries:
+
+| Library | Local docs | Docs at the pinned commit (D-10) |
+| --- | --- | --- |
+| Zeg | `node_modules/@otar/zeg/README.md` | [README.md](https://github.com/otar/zeg/blob/f9a61454e9d61e33f7edf32a3961ef0e92c178af/README.md) |
+| durable-events | `node_modules/durable-events/README.md` | [README.md](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md) |
+| durable-migrations | `node_modules/durable-migrations/README.md` | [README.md](https://github.com/otar/durable-migrations/blob/46b6820d127bb3f5f4c358eb9e130e0861d29b81/README.md) |
+
+## Folder layout
+
+The folders are flat by kind (D-120):
+
+```text
+public/               static assets
+src/
+  index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
+  http/               the router, the routes, and the problem responses
+  commands/           Zeg pairs only: X.js and XHandler.js
+  queries/            Zeg pairs only
+  aggregates/         XAggregateRoot.js
+  events/             one class in each file, class name = file name
+  consumers/          NN-Name.js: projections and reactors
+  read-models/        X.js and X.migrations.js for each read-model class
+  middleware/         Zeg middleware functions
+  lib/                helpers, route helpers, and shared zod schemas
+test/                 the same folders as src/
+docs/decisions.md     the decisions of the kit
+```
+
+The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
+
+## API
+
+The API is under `/api`. The bodies of the requests and of the responses are JSON. The example has these routes (D-45):
+
+| Route | Input | Message | Success |
+| --- | --- | --- | --- |
+| `POST /api/users` | body `{ email, ulid? }` | `RegisterUser` | 201 `{ ulid }` |
+| `PUT /api/users/:ulid/email` | path `ulid`, body `{ email }` | `ChangeUserEmail` | 204 |
+| `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email }` |
+| `GET /api/users` | query `limit`, `after` | `ListUsers` | 200 `{ users, next }` |
+
+- `POST /api/users`: if the body has no `ulid`, the Worker makes a new ULID (D-34). A repeated request with the same ULID and the same email address gets status 201 again. A request with the same ULID and a different email address gets status 409 with the code `DOMAIN_RULE` (D-36).
+- `GET /api/users`: the users come in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last user of the earlier page. `next` is the ULID of the last user, or `null` on the last page (D-46).
+- A ULID in the path that is not valid gets status 404 (D-35).
+- If a consumer fails after a write, the response gets status 202 (D-44). The response of `POST` has the normal body. The response of `PUT` has no body (D-49).
+
+#### Problem responses
+
+Each response for an error is a problem response: the form of RFC 9457, with the content type `application/problem+json` (D-42). The members:
+
+| Member | Value |
+| --- | --- |
+| `type` | Always `about:blank`. |
+| `title` | The HTTP status text. |
+| `status` | The HTTP status. |
+| `detail` | A text about the error. For status 500, `detail` does not contain the message of the error (D-43). |
+| `code` | The code of the error. The next table gives each code. |
+| `errors` | Only for the code `VALIDATION`: the zod issues, each with `path`, `code`, and `message`. |
+
+For example, the response for a body with an email address that is not valid:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is not valid.",
+  "code": "VALIDATION",
+  "errors": [{ "path": ["email"], "code": "invalid_format", "message": "Invalid email address" }]
+}
+```
+
+#### Status of each error
+
+The codes in capital letters in the first column are the codes of durable-events errors (D-43):
+
+| Error                                                      | Status | `code`              |
+| ---------------------------------------------------------- | ------ | ------------------- |
+| `ZodError`, or a body that is not JSON                     | 400    | `VALIDATION`        |
+| `NotFoundError`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`         |
+| `DomainRuleError`                                          | 409    | `DOMAIN_RULE`       |
+| `ConcurrencyError`                                         | 409    | `CONCURRENCY`       |
+| `AGGREGATE_FORGOTTEN`                                      | 410    | `GONE`              |
+| `PAYLOAD_TOO_LARGE`                                        | 413    | `PAYLOAD_TOO_LARGE` |
+| Each other error, also `ZegError`                          | 500    | `INTERNAL`          |
+
+- In the create flow, the handler changes `AGGREGATE_TYPE_MISMATCH` into a `DomainRuleError`. Thus the response gets status 409 (D-36).
+- For status 500, the route writes the full error to the log (D-72).
+- A request that no route handles gets a 404 problem response. This applies to unknown paths under `/api`, and to the paths outside `/api` that match no file in `public/` (D-40, D-78).
+
+## Deploy
+
+The deploy is manual (D-91). Do these steps on your computer:
+
+1. Give Wrangler access to your Cloudflare account:
+
+   ```sh
+   npx wrangler login
+   ```
+
+2. Run the check script. Make sure that it passes (D-82):
+
+   ```sh
+   npm run check
+   ```
+
+3. Deploy the Worker:
+
+   ```sh
+   npm run deploy
+   ```
+
+The script `deploy` runs `vite build`, then `wrangler deploy`. `wrangler deploy` uses the configuration that `vite build` writes to `dist/`. The field `exports` of `wrangler.jsonc` declares the Durable Object classes (D-61).
+
+CAUTION: Before the first deploy to production, select the event store instances. The library does not move stored events. See [Rules for both groups](#rules-for-both-groups) (D-55).
+
+Some changes need two deploys in production (D-91):
+
+- Deploy a new event class before the code that records it.
+- Deploy a new RPC method of a read-model class before the code that calls it.
+- Deploy a new property of a return value of an RPC method before the code that reads it.
+- If a schema change is not compatible with the old code, do it in two deploys. `AGENTS.md`, section durable-migrations, gives these changes (D-64).
+
+A coding agent does not deploy (D-91). If the agent does not know if the project is in production, it asks you. If the project is in production, the agent makes two changes, and it tells you the order. Deploy the first change before the second change. If a change needs `replay()`, the agent tells you to run it (D-73). See [Admin calls](#admin-calls).
+
+CAUTION: Do not roll back past a deploy that stored new events. The old code cannot load these events. See [Rules for both groups](#rules-for-both-groups) (D-91).
+
+#### Deploy from GitHub Actions
+
+This recipe deploys the Worker from a GitHub Actions workflow. The workflow runs the check script before the deploy (D-82, D-91). Wrangler reads the API token and the account ID from the environment variables `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+1. Make a Cloudflare API token. On the page "Account API tokens" of the Cloudflare dashboard, select "Create Token". Select the template "Edit Cloudflare Workers". Scope the token to the account of the Worker. The [Cloudflare docs](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) give these steps.
+2. In the settings of your GitHub repository, add two repository secrets for GitHub Actions:
+   - `CLOUDFLARE_API_TOKEN`: the API token.
+   - `CLOUDFLARE_ACCOUNT_ID`: the ID of your Cloudflare account.
+3. Add the file `.github/workflows/deploy.yml`:
+
+   ```yaml
+   # Runs the check script, then deploys the Worker, when a person starts the workflow (D-82, D-91).
+   name: deploy
+
+   on:
+     workflow_dispatch:
+
+   permissions:
+     contents: read
+
+   jobs:
+     deploy:
+       runs-on: ubuntu-latest
+       timeout-minutes: 15
+       steps:
+         - uses: actions/checkout@v5
+         - uses: actions/setup-node@v5
+           with:
+             node-version-file: .nvmrc
+             cache: npm
+         - run: npm ci
+         - run: npm run check
+         - run: npm run deploy
+           env:
+             CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+             CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+   ```
+
+4. In the tab "Actions" of your GitHub repository, select the workflow "deploy". Then click "Run workflow".
+
+## Recipes
+
+A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are in `AGENTS.md`. See [Rules for both groups](#rules-for-both-groups).
+
+### Admin calls
+
+An admin call is a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()` (D-73).
+
+- Each admin call uses one event store instance. By default, this is the instance `'global'` (D-55).
+- Each admin call is async, and it returns a promise of the result.
+- Each admin call has the options `store` and `binding`. `store` selects another event store instance. `binding` selects another Durable Object binding. By default, the call uses the values of `setupDurableEvents()`.
+- An admin call runs only in the Worker, because it uses the binding `EVENT_STORE`.
+- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to a route that only an admin can use.
+- `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
+
+The import paths in the recipes are relative to `src/`, as in the Worker entry `src/index.js`.
+
+#### stats()
+
+Signature: `stats({ store, binding } = {})`. The result is `{ databaseSize, lastSequence, pendingDeliveries, stoppedDeliveries }`: the values to monitor one event store instance.
+
+```js
+import { stats } from 'durable-events';
+
+const { databaseSize, lastSequence, pendingDeliveries, stoppedDeliveries } = await stats();
+```
+
+- `databaseSize`: the size of the database in bytes.
+- `lastSequence`: the sequence number of the last stored event.
+- `pendingDeliveries`: the number of aggregates with a delivery that is not complete. This number includes the deliveries that run now.
+- `stoppedDeliveries`: the number of deliveries that wait without an active lease. A healthy instance shows 0, also when it is busy. Use this value for an alert.
+
+#### listBehind()
+
+Signature: `listBehind({ store, binding, limit = 50, after } = {})`. The result is `{ rows, next }`: one page of the stopped deliveries, without payloads.
+
+```js
+import { listBehind } from 'durable-events';
+
+const { rows, next } = await listBehind({ limit: 50 });
+```
+
+- Each row has the fields `aggregateUlid`, `aggregateType`, `position`, `failedVersion`, `eventUlid`, `type`, `sequence`, `failedAt`, and `error`.
+- `failedVersion` is the version of the event that failed. It is `position + 1`.
+- `next` is the value of `after` for the next page. On the last page, `next` is `null`.
+
+#### redeliver()
+
+Signature: `redeliver({ store, binding, limit = 100 } = {})`. The result is `{ aggregates, events, errors }`. The call delivers the stopped deliveries of one event store instance, the oldest first. `UserAggregateRoot.redeliver(aggregateUlid)` delivers the stopped delivery of one user.
+
+```js
+import { redeliver } from 'durable-events';
+import UserAggregateRoot from './aggregates/UserAggregateRoot.js';
+
+const { aggregates, events, errors } = await redeliver({ limit: 50 });
+
+const userUlid = '01KBY8Z3J5R7T9VWXYZ0123456';
+const delivered = await UserAggregateRoot.redeliver(userUlid);
+```
+
+- `aggregates` is the number of deliveries without an error. `events` is the number of delivered events.
+- `errors` contains one `{ aggregateUlid, error }` item for each error. For a `ConsumerError`, write `error.toJSON()` to the log.
+- `UserAggregateRoot.redeliver()` returns the number of delivered events. If a consumer fails, it throws a `ConsumerError`.
+- Without consumers, `redeliver()` throws an error with the code `USAGE` (D-79).
+
+#### skip()
+
+Signature: `skip({ store, binding, aggregateUlid, version })`. The result is `{ skipped, position }`, and also `busy: true` if a delivery runs now. The call skips exactly one event: the failed event of a stopped delivery. Then no consumer gets this event again. `version` must be the `failedVersion` of the row of `listBehind()`. Else `skip()` throws an error with the code `USAGE`.
+
+The library keeps no record of a skipped event. Thus, before you call `skip()`, write the row to the log:
+
+```js
+import { listBehind, skip } from 'durable-events';
+import UserAggregateRoot from './aggregates/UserAggregateRoot.js';
+
+// The first stopped delivery.
+const { rows } = await listBehind({ limit: 50 });
+const [row] = rows;
+console.warn({ message: 'skip event', row });
+
+const result = await skip({ aggregateUlid: row.aggregateUlid, version: row.failedVersion });
+if (result.skipped) {
+  // In the example, each aggregate is a user. Deliver the events after the skipped event.
+  await UserAggregateRoot.redeliver(row.aggregateUlid);
+}
+```
+
+- `skipped: true`: `skip()` skipped the event, and `position` is its version.
+- `skipped: false` and `busy: true`: a delivery of this aggregate runs now. After 60 seconds, call `skip()` again.
+- `skipped: false` without `busy`: all consumers have this event already, or there is no stopped delivery (`position: null`).
+
+The alternative to `skip()` is to repair the consumer. After you repair the consumer and deploy the Worker, call `redeliver()`. See the section "Poison events" of the [durable-events README](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#poison-events).
+
+#### replay()
+
+Signature: `replay({ consumers, store, binding, after = 0, limit = Infinity } = {})`. The result is `{ lastSequence, events, done }`. The call gives the stored events of one event store instance to consumers again, in the order of storage. Use it to give the old events to a new consumer, or to repair a read model.
+
+```js
+import { replay } from 'durable-events';
+import UsersProjection from './consumers/10-UsersProjection.js';
+
+const { lastSequence, events, done } = await replay({
+  consumers: [UsersProjection],
+  after: 0,
+  limit: 500,
+});
+```
+
+- `lastSequence` is the last sequence number that `replay()` examined. `events` is the number of events that the consumers got.
+- If `done` is `false`, call `replay()` again with `after: lastSequence`. One request has limited time. Thus give a `limit`. Continue in the next request.
+- Without `consumers`, `replay()` runs all consumers that do not have `static replay = false`. Each reactor has `static replay = false`, for example `50-WelcomeEmailReactor`. Thus a replay does not send the welcome emails again (D-57).
+- If a consumer fails, `replay()` throws a `ConsumerError`. Repair the cause. Then call `replay()` with `after: error.resumeAfter`.
+- The live deliveries continue during a replay. Before you call `replay()` for an empty read model, read the section "Replay and live deliveries" of the [durable-events README](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#replay-and-live-deliveries).
+- `replay()` cannot fill a new column in a row that has a higher version than the event. The version guard refuses the older event (D-56). If old events must fill a new column, a coding agent tells you this limit and asks you what to do (D-91).
+
+### Enable traces
+
+Traces are off (D-77). The middleware function `traceDispatch` makes a span for each dispatch, for example `command ./commands/RegisterUser`. A span contains data only when traces are on.
+
+1. In `wrangler.jsonc`, add the field `traces` to `observability`:
+
+   ```jsonc
+   {
+     // ...
+     "observability": {
+       "enabled": true,
+       "traces": {
+         "enabled": true,
+       },
+     },
+   }
+   ```
+
+2. Run the check script:
+
+   ```sh
+   npm run check
+   ```
+
+3. Deploy the Worker:
+
+   ```sh
+   npm run deploy
+   ```
+
+Then Cloudflare keeps the traces of the Worker, and you can query them in the Cloudflare dashboard.
+
+### Secrets
+
+The kit needs no secrets (D-93). Use these steps for a secret that a project adds. The field `secrets.required` is part of this recipe (D-93). The example secret is `API_KEY`.
+
+1. In `wrangler.jsonc`, add the name of the secret to the field `secrets`:
+
+   ```jsonc
+   {
+     // ...
+     "secrets": {
+       "required": ["API_KEY"],
+     },
+   }
+   ```
+
+   With this field, `wrangler types` gets the names of the secrets from `wrangler.jsonc`, not from `.dev.vars`. Thus the check script also passes in the CI workflow, where `.dev.vars` does not exist.
+
+2. Write the types again (D-81):
+
+   ```sh
+   npx wrangler types
+   ```
+
+3. For the dev server and the tests, put the value into the file `.dev.vars`:
+
+   ```text
+   API_KEY=a-local-value
+   ```
+
+   `.gitignore` contains `.dev.vars*`. Thus git does not add this file to a commit. Without `.dev.vars`, the tests, the build, and the dev server write a warning that the secret has no value. The check script still passes.
+
+4. For production, put the value into the Worker. Wrangler asks for the value:
+
+   ```sh
+   npx wrangler secret put API_KEY
+   ```
+
+5. In a handler, read the secret from `env`:
+
+   ```js
+   import { env } from 'cloudflare:workers';
+
+   // In the method handle() of a handler:
+   const apiKey = env.API_KEY;
+   ```
+
+6. Run the check script.
+
+### Staging environment
+
+The kit has no Wrangler environments (D-93). Local development and production use the same configuration in `wrangler.jsonc`. Use these steps for a staging environment.
+
+1. In `wrangler.jsonc`, add the environment `staging` to the field `env`. An environment does not get the fields `durable_objects` and `secrets` from the top level. Thus write these fields again in the environment:
+
+   ```jsonc
+   {
+     // ...
+     "env": {
+       "staging": {
+         "durable_objects": {
+           "bindings": [
+             { "name": "EVENT_STORE", "class_name": "EventStore" },
+             { "name": "USERS_READ_MODEL", "class_name": "UsersReadModel" },
+           ],
+         },
+       },
+     },
+   }
+   ```
+
+   If the project has secrets, also add the field `secrets` to the environment. Without this field, `wrangler types` makes each secret optional, for example `API_KEY?: string`. The environment gets the other fields from the top level, for example `exports`, `triggers`, and `observability`.
+
+2. Write the types again (D-81). Then run the check script:
+
+   ```sh
+   npx wrangler types
+   npm run check
+   ```
+
+3. If the project has secrets, put each value into the staging Worker before the first deploy. The Worker does not exist yet. If Wrangler asks to create it, answer yes:
+
+   ```sh
+   CLOUDFLARE_ENV=staging npx wrangler secret put API_KEY
+   ```
+
+   Without these values, the first deploy of the staging Worker fails. As an alternative, give the values to the first deploy with `CLOUDFLARE_ENV=staging npm run deploy -- --secrets-file <file>`.
+
+4. Deploy the staging environment:
+
+   ```sh
+   CLOUDFLARE_ENV=staging npm run deploy
+   ```
+
+   `vite build` reads `CLOUDFLARE_ENV`, and writes the configuration of the environment `staging` to `dist/`. Then `wrangler deploy` deploys this configuration.
+
+The staging Worker gets the name of the Worker with the suffix `-staging`, for example `morning-fire-staging`. It is a separate Worker with its own instances of each Durable Object class. Thus it has its own events and its own read models. Without `CLOUDFLARE_ENV`, `npm run deploy` deploys production. `CLOUDFLARE_ENV=staging npm run dev` starts the dev server with the configuration of the environment `staging`.
+
+To deploy the staging environment from GitHub Actions, add `CLOUDFLARE_ENV: staging` to the `env` of the step `npm run deploy` (see [Deploy from GitHub Actions](#deploy-from-github-actions)).
+
+### Update a dependency
+
+The kit has no automatic update tool (D-17). Each version is exact: a full commit SHA or an exact version number (D-10, D-12). `package-lock.json` is in the repository.
+
+Change `package-lock.json` only with npm 10. Then `npm ci` works with npm 10 and with npm 11 (D-12). The steps below run npm 10 with `npx npm@10`.
+
+To update one of the three libraries to a new commit:
+
+1. In `package.json`, change the commit SHA of the library to the full SHA of the new commit (D-10).
+2. Install the new commit:
+
+   ```sh
+   npx npm@10 install
+   ```
+
+3. Run the check script.
+4. Change the version list in [Versions](#versions) (D-13).
+5. `AGENTS.md` and this file link to the docs of the library at the commit SHA (D-113). `AGENTS.md` also gives the SHA in the sentence "The kit pins commit" of each library. Change the SHA in these links and in this sentence.
+6. Do not change the table of D-10 in `docs/decisions.md`. It records the kit (D-116).
+
+To update a tool, or `zod`, or `itty-router`, to a new version:
+
+1. Install the new version. The option `--save-exact` writes the version without `^` or `~` (D-12). For a package in `devDependencies`, also give `--save-dev`:
+
+   ```sh
+   npx npm@10 install --save-exact --save-dev <package>@<version>
+   ```
+
+   For `zod` and `itty-router` in `dependencies`:
+
+   ```sh
+   npx npm@10 install --save-exact <package>@<version>
+   ```
+
+2. If the package is `wrangler`, write the types again (D-81). `wrangler types --check` also compares the workerd version in the header of `worker-configuration.d.ts`.
+
+   ```sh
+   npx wrangler types
+   ```
+
+3. Run the check script.
+4. Change the version list in [Versions](#versions) (D-13).
+
+The range of `engines.node` contains only the Node.js versions that Vitest, ESLint, `@eslint/js`, espree, and eslint-scope accept (D-14). After an update of one of these packages, compare their `engines` fields with this range.
+
+## Rename a project
+
+A project starts with the name `morning-fire` (D-06). To rename a project:
+
+1. Change the field `name` in `package.json`.
+2. Change the field `name` in `wrangler.jsonc`. This field is the name of the Worker on Cloudflare.
+3. Change the title in `public/index.html`: the elements `title` and `h1`.
+4. Change the title and the first paragraph of `README.md`.
+5. Replace step 1 of [Quick start](#quick-start) with a clone of your repository (D-06):
+
+   ````md
+   1. Clone the repository of the project:
+
+      ```sh
+      git clone <URL of your repository> my-project
+      cd my-project
+      ```
+   ````
+
+6. Find the other places in `README.md` that name `morning-fire`:
+
+   ```sh
+   grep -n morning-fire README.md
+   ```
+
+   Change each place to describe your project. Ignore this section, because step 9 removes it. Do not change the name `morning-fire` in `AGENTS.md` and in `docs/decisions.md`. In these two files, `morning-fire` is the name of the kit, not of the project (D-06, D-116).
+
+7. Write the new name to `package-lock.json` with npm 10 (D-12):
+
+   ```sh
+   npx npm@10 install
+   ```
+
+8. If you used the template, skip this step. If you made the project with `git clone` of the kit, change the remote `origin` to the URL of your repository:
+
+   ```sh
+   git remote set-url origin <URL of your repository>
+   ```
+
+9. Remove this section, "Rename a project", from `README.md`. It describes only the kit (D-06). Then run the check script.
+
+## Limits of the example
+
+- The example does not make email addresses unique across users (D-53). Two users can have the same email address. A unique value across aggregates needs a separate step that reserves the value before an aggregate uses it. This is the reservation pattern.
+- One instance of `UsersReadModel`, with the name `'global'`, keeps all users (D-62). Thus all writes of the projection and all queries of the users go to one instance.
+
+## Rules for both groups
+
+Each rule for both groups, people and coding agents, is in `AGENTS.md` (D-04). Before you change the code or deploy the Worker, read these rules:
+
+- Before the first deploy to production, select the event store instances (D-55): [AGENTS.md, Rules for both groups](AGENTS.md#rules-for-both-groups).
+- Erase personal data with `forget()` (D-73): [AGENTS.md, Erase personal data](AGENTS.md#erase-personal-data).
+- Change an event with an upcaster and `formerNames` (D-73): [AGENTS.md, Change an event](AGENTS.md#change-an-event).
+- Guard against lost updates with `ETag` and `If-Match` (D-73): [AGENTS.md, Guard against lost updates](AGENTS.md#guard-against-lost-updates).
+- Do not roll back past a deploy that stored new events (D-91): [AGENTS.md, Rollbacks](AGENTS.md#rollbacks).
+
+## Versions
+
+The three libraries are git dependencies with a full commit SHA, because they are not on npm (D-10). For these libraries, the column "Version" also gives the version in their `package.json`. All other packages have exact versions (D-12, D-13).
+
+| Package | Version | Field of `package.json` |
+| --- | --- | --- |
+| `@otar/zeg` | 0.1.0, commit `f9a61454e9d61e33f7edf32a3961ef0e92c178af` | `dependencies` |
+| `durable-events` | 0.5.0, commit `62cafa893557997d0c26458bb09c5047ac109536` | `dependencies` |
+| `durable-migrations` | 0.1.0, commit `46b6820d127bb3f5f4c358eb9e130e0861d29b81` | `dependencies` |
+| `itty-router` | 5.0.24 | `dependencies` |
+| `zod` | 4.6.7 | `dependencies` |
+| `@cloudflare/vite-plugin` | 1.72.1 | `devDependencies` |
+| `@cloudflare/vitest-plugin` | 1.10.3 | `devDependencies` |
+| `@eslint/js` | 10.0.1 | `devDependencies` |
+| `@vitest/coverage-istanbul` | 5.1.2 | `devDependencies` |
+| `eslint` | 10.16.0 | `devDependencies` |
+| `globals` | 17.15.0 | `devDependencies` |
+| `prettier` | 3.10.2 | `devDependencies` |
+| `typescript` | 7.0.2 | `devDependencies` |
+| `vite` | 8.4.1 | `devDependencies` |
+| `vitest` | 5.1.2 | `devDependencies` |
+| `wrangler` | 4.171.0 | `devDependencies` |
+
+Node.js: the field `engines.node` is `^22.13.0 || ^24.0.0 || >=26.0.0` (D-14). The file `.nvmrc` contains `24`. The package manager is npm.
+
+## License
+
+MIT (D-07). See [LICENSE](LICENSE).
