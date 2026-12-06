@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in fourteen rounds of questions on 2026-12-05 and 2026-12-06. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews.
+The owner made the decisions in fifteen rounds of questions on 2026-12-05 and 2026-12-06. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -77,7 +77,7 @@ To change a decision, change this file first. Then change the documents and the 
   | `durable-events` | `github:otar/durable-events#62cafa893557997d0c26458bb09c5047ac109536` |
   | `durable-migrations` | `github:otar/durable-migrations#46b6820d127bb3f5f4c358eb9e130e0861d29b81` |
 
-- **D-11** The owner makes the repository `otar/durable-events` public before the kit release. **(detail)** Until then, `npm install` needs GitHub credentials, and the CI workflow (D-90) fails.
+- **D-11** The owner makes the repository `otar/durable-events` public before the kit release. This task is done: the repository is public. **(detail)** On 2026-12-06, the CI workflow (D-90) of the pull request got the repository without GitHub credentials. Thus `npm install` and `npm ci` need no credentials.
 - **D-12** `package-lock.json` comes from npm 10. Thus `npm ci` works with npm 10 and with npm 11 (fact 26). Each step that changes `package-lock.json` runs npm 10, for example `npx npm@10 install`. CI does not check this rule. **(detail)** All other dependencies have exact versions, without `^` or `~`. The repository contains `package-lock.json`. The reason: each new project starts with the versions that the kit tested (D-13).
 - **D-13** `README.md` lists the version of each package. Phase 2 selected the versions of the tools in the second table. Phase 3 does not select new versions.
 
@@ -565,3 +565,6 @@ The facts come from the examination of the libraries, from the spike, from the r
     - the cron trigger, `scheduled()`, and a simple cron test after the recipe "remove the example" (D-79).
   - The other corrections of round 14:
     - the list of the corrections of round 13 in this history.
+- Revision 5, 2026-12-06: the answers of round 15. The changes:
+  - The repository `otar/durable-events` is public (D-11).
+  - `README.md` and `AGENTS.md` have no text about the private repository now (D-11).

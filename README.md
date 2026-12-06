@@ -19,8 +19,6 @@ This file is for people (D-110). `AGENTS.md` is for coding agents (D-111). `CLAU
 
 You need Node.js `^22.13.0 || ^24.0.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.
 
-Until the owner makes the repository `otar/durable-events` public, `npm install` needs GitHub credentials with read access to that repository (D-11). Without these credentials, `npm install` fails.
-
 1. Make a project from the kit (D-06). To use the template, click "Use this template" on the GitHub page of `otar/morning-fire`. Then clone your new repository. To use `git clone`, clone the kit:
 
    ```sh
@@ -90,7 +88,7 @@ Run each script with `npm run <name>`.
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
-The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push and each pull request (D-90). Until the owner makes the repository `otar/durable-events` public, this workflow fails (D-11).
+The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push and each pull request (D-90).
 
 ## Architecture
 
@@ -305,8 +303,6 @@ This recipe deploys the Worker from a GitHub Actions workflow. The workflow runs
    ```
 
 4. In the tab "Actions" of your GitHub repository, select the workflow "deploy". Then click "Run workflow".
-
-Until the owner makes the repository `otar/durable-events` public, `npm ci` fails in GitHub Actions (D-11).
 
 ## Recipes
 

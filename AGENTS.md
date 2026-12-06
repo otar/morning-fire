@@ -3174,8 +3174,6 @@ This digest gives the library rules that apply to the kit (D-113). Each rule lin
 
 The packages do not ship their `docs/` folders. For a rule from a `docs/` file, the README link goes to the nearest section of the README.
 
-The owner makes the repository `otar/durable-events` public before the kit release (D-11). Until then, its GitHub links need access to the repository.
-
 ### Zeg
 
 Zeg dispatches each write as a command and each read as a query (D-20). The kit pins commit `f9a61454e9d61e33f7edf32a3961ef0e92c178af` (D-10).
