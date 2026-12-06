@@ -2,13 +2,13 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in eight rounds of questions on 2026-12-05. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews.
+The owner made the decisions in fourteen rounds of questions on 2026-12-05 and 2026-12-06. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
-When the owner approves phase 1, the owner also approves the details of revisions 1 and 2. When the owner approves phase 2, the owner also approves the changes of revision 3.
+When the owner approves phase 1, the owner also approves the details of revisions 1 and 2. When the owner approves phase 2, the owner also approves the changes of revision 3. When the owner approves phase 3, the owner also approves the changes of revision 4.
 
-To change a decision, change this file first. Then update the documents and the code that refer to it. The section "History" at the end lists the revisions of this file.
+To change a decision, change this file first. Then change the documents and the code that refer to it. The section "History" at the end lists the revisions of this file.
 
 ## Terms
 
@@ -34,6 +34,7 @@ To change a decision, change this file first. Then update the documents and the 
 - **Idempotency key:** a value in a command for an outside effect. If two commands have the same idempotency key, the service of the outside effect (for example an email service) does the work only one time (D-28, D-57). This is not the Zeg term "key".
 - **Read model:** the data that query handlers read.
 - **Read-model class:** a SQLite Durable Object class that keeps one read model (D-60).
+- **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62). An event store instance is an instance of `EventStore` (D-55).
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row.
 - **Migration:** a SQL change of the database of a read-model class. durable-migrations runs it. This is not the Wrangler field `migrations` (D-61).
 - **Object key:** a key of a JavaScript object, for example the name of a migration in `migrations` (D-64). This is not the Zeg term "key".
@@ -49,6 +50,8 @@ To change a decision, change this file first. Then update the documents and the 
 - **Dev server:** the local server that `npm run dev` starts with `vite dev` (D-118).
 - **Log line:** one entry in the log. Each log line of the kit code is one JSON object (D-77).
 - **Email address:** the value of the field `email`, for example `a@example.com`. The word "email" means a message that a person gets.
+- **Work session:** the session of the coding agent that made the kit in phase 3 (D-92).
+- **Primary key:** the column `PRIMARY KEY` of a table of a read model. This is not the Zeg term "key".
 - **Reservation pattern:** a separate step that reserves a unique value, for example an email address, before an aggregate uses it (D-53).
 
 ## Scope
@@ -61,7 +64,7 @@ To change a decision, change this file first. Then update the documents and the 
   **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` (D-111). A rule for people is in `README.md` (D-110).
 
 - **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. **(detail)** The kit also has no authentication of end users, no CORS, no rate limits, and no security headers. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114).
-- **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
+- **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
 - **D-07** **(detail)** The license is MIT, the same as the three libraries.
 
 ## Dependencies
@@ -75,7 +78,7 @@ To change a decision, change this file first. Then update the documents and the 
   | `durable-migrations` | `github:otar/durable-migrations#46b6820d127bb3f5f4c358eb9e130e0861d29b81` |
 
 - **D-11** The owner makes the repository `otar/durable-events` public before the kit release. **(detail)** Until then, `npm install` needs GitHub credentials, and the CI workflow (D-90) fails.
-- **D-12** **(detail)** All other dependencies have exact versions, without `^` or `~`. The repository contains `package-lock.json`. The reason: each new project starts with the versions that the kit tested (D-13).
+- **D-12** `package-lock.json` comes from npm 10. Thus `npm ci` works with npm 10 and with npm 11 (fact 26). Each step that changes `package-lock.json` runs npm 10, for example `npx npm@10 install`. CI does not check this rule. **(detail)** All other dependencies have exact versions, without `^` or `~`. The repository contains `package-lock.json`. The reason: each new project starts with the versions that the kit tested (D-13).
 - **D-13** `README.md` lists the version of each package. Phase 2 selected the versions of the tools in the second table. Phase 3 does not select new versions.
 
   **(detail)** The kit starts with the versions of the two tables. The spike passed with the versions of the first table, except itty-router (fact 1). The review kit passed with itty-router 5.0.24 (fact 20). The versions of the second table were the newest versions on 2026-12-05. The check script passed with these versions in the phase 2 review. Phase 3 makes sure that the git install of D-10 works.
@@ -122,7 +125,10 @@ To change a decision, change this file first. Then update the documents and the 
   | durable-migrations | Runs the migrations of each read-model class (D-63). |
 
 - **D-21** A route makes a message and calls `command()` or `query()`. A route does not load an aggregate, and it does not read a read model.
-- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). D-36 gives the retry rule of the create handler.
+- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). The handler of `forget()` is a second exception. It loads the aggregate to make sure that the aggregate exists. Then it calls `forget()` of the aggregate class, not `save()` (D-73).
+
+  **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). D-36 gives the retry rule of the create handler.
+
 - **D-23** A query handler reads only read models. It does not load an aggregate.
 - **D-24** Usually, consumers run after `save()`, in the same request. A projection writes a read model. A reactor dispatches a follow-up command. **(detail)** If another request holds the delivery lease of the aggregate, that request delivers the events. After a consumer error, the next `save()` of the aggregate or the cron trigger (D-79) delivers them. Thus, after a response with a 2xx status, a read model can still contain the old data.
 - **D-25** **(detail)** Zeg dispatches run only in the Worker: in routes and in consumers. Consumers also run in `scheduled()` (D-79). A handler does not call `command()` or `query()`. A follow-up command comes from a reactor (D-24). A Durable Object class never calls `command()` or `query()`. The reason: all writes start in the Worker, and a read-model class keeps only its own read model.
@@ -160,13 +166,13 @@ To change a decision, change this file first. Then update the documents and the 
 - **D-32** The kit uses the classic `zod` API in all files. It does not use `zod/mini`. **(detail)** The reason: `zod/mini` throws `$ZodError`, and `$ZodError` is not `instanceof ZodError` from `zod` (fact 9). Thus one API keeps one error class. The classic API is 19 KB larger after gzip (fact 10).
 - **D-33** **(detail)** A message class is a named class with one constructor parameter: an object with named fields. The constructor copies each field to the message. For example: `new RegisterUser({ userUlid, email })`. The reason: a new field does not change the order of other parameters. Zeg rejects a plain object as a message (fact 5). Thus the route always uses `new`.
 - **D-34** A create route gets the ULID of the new aggregate from the request body. If the body has no ULID, the route calls `ulid()` of durable-events. The route makes sure with `isUlid()` that a ULID from the body is valid. The route puts the ULID into the message, and it returns the ULID in the response with status 201. **(detail)** The zod schema of the body calls `isUlid()` in a `refine()` check. Thus a body ULID that is not valid causes a `ZodError`, and the response gets status 400 (D-43).
-- **D-35** **(detail)** A route makes sure with `isUlid()` that a ULID in a path parameter is valid. If the ULID is not valid, the route throws a `NotFoundError`, and the response gets status 404, as in the durable-events README. If a ULID in a request body is not valid, the response gets status 400, because this is an error of the input.
+- **D-35** A path contains only ULIDs. Each other value of a request is in the query string or in the body, and a zod schema validates it (D-30). The reason: itty-router does not decode the values of a path, and `decodeURIComponent()` throws a `URIError` for a bad percent code. **(detail)** A route makes sure with `isUlid()` that a ULID in a path parameter is valid. If the ULID is not valid, the route throws a `NotFoundError`, and the response gets status 404, as in the durable-events README. If a ULID in a request body is not valid, the response gets status 400, because this is an error of the input.
 - **D-36** A repeated create request with the same ULID and the same data gets status 201 again. Thus an end user can send a create request again after a timeout or after a `ConsumerError` (D-44).
 
   `RegisterUserHandler` catches the `ConcurrencyError` of `save()` and loads the user. If the email address is the same, the handler returns. If the email address is different, the handler throws a `DomainRuleError` (D-41). If `load()` throws `AGGREGATE_TYPE_MISMATCH`, the handler also throws a `DomainRuleError`. The response then gets status 409 with the code `DOMAIN_RULE`. This is the pattern of the durable-events README, section "A create request that comes again".
 
 - **D-37** **(detail)** If the body of a request is not JSON, `readBody()` throws a `ZodError` with one issue: `{ path: [], code: 'custom', message: 'The body is not JSON.' }`. Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43).
-- **D-38** **(detail)** An event class has one constructor parameter: an object with named fields, the same form as a message class (D-33). For example: `new UserRegistered({ email })`.
+- **D-38** An event with no fields has no constructor, for example `export default class UserDeactivated {}`. **(detail)** An event class with fields has one constructor parameter: an object with named fields, the same form as a message class (D-33). For example: `new UserRegistered({ email })`.
 - **D-39** **(detail)** A message class and a handler class are each the default export of their file. A JSDoc `@param` of the constructor gives the type of each field of a message. The parameter `message` of `handle(message)` has the JSDoc type of its message class. Thus the type check finds a wrong field (D-80).
 
 ## HTTP
@@ -200,10 +206,13 @@ To change a decision, change this file first. Then update the documents and the 
   | `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email }` |
   | `GET /api/users` | query `limit`, `after` | `ListUsers` | 200 `{ users, next }` |
 
-- **D-46** **(detail)** A list query returns the rows in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last row of the earlier page. `next` is the ULID of the last row, or `null` on the last page.
-- **D-47** **(detail)** `src/http/router.js` contains the list of all routes. The route functions for one aggregate type are in one file, for example `src/http/users.js` for the user.
+- **D-46** A lookup by a field is a list query with the field in the query string, because a path contains only ULIDs (D-35). An example is `GET /api/users?email=...` with the query `ListUsersByEmail` (D-50). If no row matches, the query returns an empty list, and the response gets status 200. If two list queries use one path, the route selects the query from the validated query string.
+
+  **(detail)** A list query returns the rows in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last row of the earlier page. `next` is the ULID of the last row, or `null` on the last page. The route validates `limit` and `after`, and it gives the default of `limit` (D-30).
+
+- **D-47** **(detail)** `src/http/router.js` contains the list of all routes. The route functions for one aggregate type are in one file, for example `src/http/users.js` for the user. If two routes can match the same path, the route with the fixed path comes first in the list. The reason: itty-router calls the first route that matches and returns a response (itty-router `Router.mjs`).
 - **D-48** **(detail)** A route uses the route helpers of `src/lib/request.js` (D-121). If the path has a ULID, the route first gets it with `pathUlid()` (D-35). Then `readBody()` validates the body (D-37), and `schema.parse(request.query)` validates the query string (D-30). A route for a write calls `runCommand()`. This helper applies D-44. A route for a read calls `query()`.
-- **D-49** **(detail)** After a `ConsumerError`, the response of a `PUT` route gets status 202 and no body, because the normal response (204) has no body (D-44, D-45).
+- **D-49** A write route that makes no new aggregate returns status 204 without a body. These are a `PUT` route, a `POST` route for an action, and a `DELETE` route. After a `ConsumerError`, the response of such a route gets status 202 and no body. **(detail)** The reason: the normal response (204) has no body (D-44, D-45).
 
 ## Aggregates, events, and the event store
 
@@ -220,13 +229,13 @@ To change a decision, change this file first. Then update the documents and the 
 
   An event class name and an aggregate class name are stored data. To rename one of them, add the old name to `static formerNames`.
 
-- **D-51** **(detail)** Events are plain classes without zod. durable-events does not run the constructor of a stored event. Thus a check in the constructor does not run when an aggregate loads.
+- **D-51** **(detail)** Events are plain classes without zod. durable-events does not run the constructor of a stored event. Thus a check in the constructor does not run when an aggregate loads. The fields of an event have only JSON values, and no field has the name `meta` or `constructor` (durable-events README, section Events).
 - **D-52** **(detail)** The example aggregate `UserAggregateRoot` has these rules:
   - `register(email)` throws a `DomainRuleError` if the aggregate has a `UserRegistered` event already. The create flow does not get this error, because `start()` returns an aggregate without events. A repeated ULID causes a `ConcurrencyError` in `save()` (D-36).
   - `changeEmail(email)` throws a `NotFoundError` if the user does not exist (version 0). If the email address is the same, it records nothing.
 - **D-53** The example does not make email addresses unique across users. `README.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `README.md` names this pattern.
 - **D-54** The Worker exports the `EventStore` class of durable-events. The kit has no subclass of `EventStore`. **(detail)** The reason: a table or a method of a subclass can break the library (facts 6 and 7).
-- **D-55** **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`. `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` links to this rule (D-04).
+- **D-55** `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` links to this rule (D-04). **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`.
 
 ## Consumers
 
@@ -238,7 +247,7 @@ To change a decision, change this file first. Then update the documents and the 
 ## Read models
 
 - **D-60** Each read model has its own read-model class. The class is a SQLite Durable Object. The example has one read-model class: `UsersReadModel`.
-- **D-61** `wrangler.jsonc` declares the Durable Object classes with the field `exports`, if the test deploy (D-92) passes. If the test deploy fails, or if it is not possible, the kit uses the field `migrations` with `new_sqlite_classes` (fact 11). **(detail)** The bindings are `EVENT_STORE` for `EventStore` and `USERS_READ_MODEL` for `UsersReadModel`.
+- **D-61** `wrangler.jsonc` declares the Durable Object classes with the field `exports`, because the test deploy (D-92) passed with this field (fact 25). The fallback was the field `migrations` with `new_sqlite_classes` (fact 11). **(detail)** The bindings are `EVENT_STORE` for `EventStore` and `USERS_READ_MODEL` for `UsersReadModel`. Each read-model class is a named export of its file. The Worker entry exports each Durable Object class by name, because the field `class_name` of a binding names an export of the Worker (fact 27). D-126 gives the place of these exports in the Worker entry.
 - **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. The Worker gets a new stub for each call, for example `env.USERS_READ_MODEL.getByName('global')`. The reason: a stub keeps the error of a failed start (fact 13).
 - **D-63** The constructor of a read-model class calls `runMigrations(ctx.storage, migrations)`. **(detail)** The call is inside `ctx.blockConcurrencyWhile()`. The constructor does not catch an error from `runMigrations()`. Both rules come from the durable-migrations README.
 - **D-64** The migrations of a read-model class are in one file next to the class, with the name `<Class>.migrations.js`. An example is `src/read-models/UsersReadModel.migrations.js`. **(detail)** The file starts with `// @ts-check` and exports one object literal `migrations`. The class imports it by its name. The object keys are descriptive snake_case names, for example `create_users`. `AGENTS.md` gives all rules of the section Rules of the durable-migrations README.
@@ -260,16 +269,16 @@ To change a decision, change this file first. Then update the documents and the 
 - **D-74** The kit uses version 1 of `@cloudflare/vite-plugin` and `wrangler.jsonc`. **(detail)** The reason: version 2 is a release candidate, and it reads `cloudflare.config.ts`, a TypeScript file (fact 12).
 - **D-75** **(detail)** `compatibility_date` is `2026-11-01`, the newest date that durable-events tested. The kit sets no compatibility flags. The reason: for a `compatibility_date` of `2026-08-04` or later, `nodejs_compat` is on by default (fact 22).
 - **D-76** **(detail)** `vite.config.js` sets `build.rolldownOptions.output.keepNames` to `true`. The build does not minify. The reason: durable-events stores class names, and a build without `keepNames` can change them (fact 8).
-- **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them.
+- **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
 - **D-78** The Worker serves static assets from `public/`. The API is under `/api`.
 
   **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the Worker returns a 404 problem response (D-40).
 
-- **D-79** **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
+- **D-79** After the recipe "remove the example", step 10 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
 
 ## Types, lint, and format
 
-- **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`.
+- **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`. Each consumer class extends `EventConsumer`, and it is the default export of its file (durable-events README, section Consumers, and fact 3).
 - **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `npx wrangler types` must run again.
 - **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. **(detail)** The check script also runs ESLint, the format check, the tests, and the build.
 - **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. The rule `sort-keys` is off. The reason: sorted object keys in a `migrations` object change the order of the migrations, and then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg.
@@ -277,19 +286,23 @@ To change a decision, change this file first. Then update the documents and the 
 
 ## Tests
 
-- **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`.
-- **D-86** `test/http/problem.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. The test uses a `ZodError`, a `NotFoundError`, a `DomainRuleError`, and a `ConcurrencyError`. It also uses a durable-events error with each code of the table of D-43, a `ZegError`, and an other error. The test makes sure that each result agrees with D-42, D-43, and D-72:
+- **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`. A project keeps at least one test file. The reason: without a test file, `vitest run` exits with code 1, and the check script fails (D-82).
+- **D-86** `test/http/problem.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error class of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, and D-72:
   - the status and the `code`
   - for `VALIDATION`, the member `errors`
   - for status 500: one log line, and a `detail` without the text of the error.
 
-  A route test sends a `POST` with the ULID of an aggregate that has another aggregate type. The response gets status 409 with the code `DOMAIN_RULE` (D-36). The test makes this aggregate with a test-only aggregate class. **(detail)** The test layers:
+  A route test sends a `POST` with the ULID of an aggregate that has another aggregate type. The response gets status 409 with the code `DOMAIN_RULE` (D-36). The test makes this aggregate with a test-only aggregate class.
+
+  If a route has a path ULID, its tests send an unknown ULID and a ULID that is not valid (D-35). Each of these requests gets status 404. The examples of the kit and of the recipes obey this rule. `test/http/router.test.js` does a test of the 404 problem response for a path that no route handles (D-40). The recipe "remove the example" keeps this file.
+
+  **(detail)** Each route has a test of the success. If the route has a body or a query string, it also has a test of the status 400. A project without a cron trigger has no cron test (D-79). The test layers:
 
   | Layer | Method |
   | --- | --- |
   | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` |
   | Consumer | `testEvent()`, then `handle()` |
-  | Read-model class | A new object runs all migrations, and each RPC method works |
+  | Read-model class | A new instance runs all migrations, and each RPC method works |
   | Route | `exports.default.fetch()` from `'cloudflare:workers'`, with a setup file that imports `'cloudflare:test'` (D-88) |
   | Problem response | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response |
   | Cron | `exports.default.scheduled()` from `'cloudflare:workers'`: `scheduled()` calls `redeliver()` and `stats()` |
@@ -303,18 +316,40 @@ To change a decision, change this file first. Then update the documents and the 
 ## CI and deploy
 
 - **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push and each pull request. **(detail)** It uses the Node.js version of `.nvmrc`.
-- **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions.
+- **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
+  - a new event class before the code that records it
+  - a new RPC method, or a new property of a return value, before the code that uses it
+  - a schema change that durable-migrations does in two deploys (D-64).
+
+  If a coding agent does not know if the project is in production, it asks the person. If the project is in production, the agent makes two changes, and it tells the person to deploy the first change before the second change. If a change needs `replay()`, the agent tells the person to run it (D-73).
+
+  In production, the projection case for a new event is in the change that records the event, or in an earlier change. Then the read model gets each stored event of this class.
+
+  If old events must fill a new column, `replay()` is not sufficient. The version guard refuses an event that is older than the row (D-56). Then the agent tells the person this limit, and asks what to do.
+
+  In production, the first change of the recipe for `ETag` and `If-Match` adds the version to the return value of `getUser()`. In this change, the route `GET /api/users/:ulid` removes the version from the body. Thus the body stays the same. The second change gives the version in the `ETag` header (D-73).
+
+  **(detail)** During a deploy, a Worker with the new code can call an instance with the old code (durable-migrations `docs/test-and-deploy.md`). Then a new property of a return value is `undefined`. The old code cannot load the new events of a later deploy (durable-events README, section "Run and deploy"). Thus a person must not roll back past a deploy that stored new events. This rule is for both groups (D-04).
+
 - **D-92** Before the kit release, one test deploy runs from the work session. A smoke test sends requests with `curl` to all routes and to `index.html`. It also makes sure, through the Cloudflare API, that the cron trigger exists on the deployed Worker. **(detail)** The steps:
   1. The work session reads its network policy. If the policy blocks `api.cloudflare.com` or the `workers.dev` host of the Worker, the work session asks the owner.
-  2. The owner gives a Cloudflare API token through the secure credential form of the session. The token never appears in the chat or in a file.
+  2. The owner gives a Cloudflare API token through the secure credential form of the work session. The token never appears in the chat or in a file.
   3. The Worker gets a temporary name, for example `morning-fire-smoke-test`.
   4. The work session deploys the Worker and runs the smoke test.
   5. After the test, the work session deletes the Worker and its Durable Object data.
-- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `README.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`.
+
+  In phase 3, the owner did not give a token. The owner selected the Cloudflare MCP. Thus the MCP deployed the build through the Workers API, not with Wrangler (fact 25).
+
+- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `README.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`. The secrets recipe adds the names of the secrets to `secrets.required` in `wrangler.jsonc`.
+
+  **(detail)** The reason: `.dev.vars` changes the output of `wrangler types`. Without `secrets.required`, `wrangler types --check` fails where `.dev.vars` does not exist, for example in CI (D-81, D-90).
 
 ## Documentation
 
 - **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are in `AGENTS.md`, and `README.md` links to them (D-112).
+
+  A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `20-WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
+
 - **D-110** `README.md` is for people. It contains the purpose, the quick start, the architecture, the scripts, and the folder layout. It also contains the deploy, the recipes for people (D-17, D-73, D-77, D-91, D-93), and the version list (D-13). It also gives the steps to rename a project (D-06), and links to the rules for both groups (D-04).
 - **D-111** `AGENTS.md` is for coding agents. It contains these parts:
   - the scripts
@@ -324,7 +359,7 @@ To change a decision, change this file first. Then update the documents and the 
   - the definition of done (D-82)
   - a list of forbidden actions
   - a digest of the library rules (D-113).
-- **D-112** **(detail)** The recipes in `AGENTS.md` are:
+- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUser()`, the router line, and their tests. Thus this code stays in `AGENTS.md` after the recipe "remove the example". **(detail)** The recipes in `AGENTS.md` are:
   - add a command
   - add a query
   - add an event
@@ -339,8 +374,8 @@ To change a decision, change this file first. Then update the documents and the 
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication. The route makes sure that the request is authenticated. Then the route puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents.
-- **D-117** All documents and code comments use ASD-STE100 Simplified Technical English.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error class (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
+- **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.
   - If only the npm process stops (`npm run dev`, `npm run preview`, `npx`, or `npm exec`), the Node.js process of Vite and the `workerd` process continue to run.
@@ -373,7 +408,7 @@ To change a decision, change this file first. Then update the documents and the 
 - **D-122** **(detail)** The kit keeps at least one pair in `src/commands/` and one in `src/queries/`. If a project removes all pairs of one kind, it must also remove the option of that kind from `Zeg()`. The reason: Zeg stops the Worker for a glob output with no files (fact 4).
 - **D-123** **(detail)** Each glob reads only the top level of its folder (`*.js`), because the folders are flat (D-120). Zeg and durable-events do not get a file in a subfolder of a glob folder.
 - **D-124** **(detail)** The two digits of a consumer file name set the order of the consumers (D-50). A projection uses a lower number than a reactor.
-- **D-125** **(detail)** An aggregate class extends `AggregateRoot`, and it is the default export of its file in `src/aggregates/`. In `applyEvents()`, a `switch (true)` with `instanceof` cases gives each case the type of its event class (D-80).
+- **D-125** **(detail)** An aggregate class extends `AggregateRoot`, and it is the default export of its file in `src/aggregates/`. In `applyEvents()`, a `switch (true)` with `instanceof` cases gives each case the type of its event class (D-80). An aggregate has no field with the names `ulid`, `version`, `unsavedEvents`, `recordThat`, `save`, or `withMetadata`. `AggregateRoot` uses these names, and `load()`, `start()`, and `fromHistory()` throw a `USAGE` error for such a field (durable-events `src/aggregate-root.js`, constant `RESERVED`).
 - **D-126** **(detail)** The Worker entry `src/index.js` has this order: `Zeg()`, `setupDurableEvents()`, the class exports, and the default export.
 
 ## Process
@@ -427,6 +462,17 @@ The facts come from the examination of the libraries, from the spike, from the r
 22. Wrangler 4.171.0 enables `nodejs_compat` by default for a `compatibility_date` of `2026-08-04` or later (`wrangler-dist/cli.js`, function `isNodejsCompatDefaultOn`). The three libraries import no `node:` module.
 23. `redeliver()` throws a `USAGE` error if `setupDurableEvents()` got no consumers. Its default `limit` is 100 (durable-events `src/delivery.js`, functions `redeliver` and `requireConsumers`).
 24. The Workers Vitest plugin does not support V8 coverage. It supports Istanbul coverage (https://developers.cloudflare.com/workers/testing/vitest-integration/known-issues/).
+25. The test deploy of D-92 ran on 2026-12-05. The steps:
+    1. The work session sent the output of `vite build` to a temporary helper Worker, which wrote it to a temporary KV namespace.
+    2. The Cloudflare MCP read the files through the Cloudflare API, and uploaded them as the Worker `morning-fire-smoke-test`. The metadata was the metadata that Wrangler makes from `dist/morning_fire/wrangler.json`, with the field `exports`.
+    3. The work session ran the smoke test with `curl`.
+
+    The results: the Workers API accepted the upload. Both Durable Object namespaces had `use_sqlite: true`, and the cron trigger `*/5 * * * *` existed. `index.html`, each route, and four problem responses (400, 404, 404, and 409) got the expected status. Workers Logs showed one JSON object for each log line. The cron trigger ran at 19:55 and at 20:00 UTC with the status `success` (GraphQL Analytics API, dataset `workersInvocationsScheduled`).
+
+    After the test, the work session deleted the two Workers, their Durable Object namespaces, and the KV namespace. `wrangler deploy` itself did not run, but `wrangler deploy --dry-run` passed in phase 3.
+
+26. With the lock file before round 12, `npm ci` of npm 10.9.9 (Node.js 22.23.5) failed: "lock file's @types/node@18.19.130 does not satisfy @types/node@26.6.11". `npm ci` of npm 11.21.3 passed. `wrangler` 4.171.0 needs `cloudflare` 5.2.0, and `cloudflare` needs `@types/node` `^18.11.18`. `npm install --package-lock-only` of npm 10.9.9 changed only two packages. `@types/node` 26.6.11 and `undici-types` 8.9.0 are now at the top level. The old versions are under `cloudflare`. Then `npm ci` and the check script passed with npm 10.9.9 and with npm 11.21.3.
+27. The `class_name` of a binding in `durable_objects.bindings`, and the key in `exports`, must match a Durable Object class that the Worker exports. An environment does not get the Durable Object bindings from the top level (https://developers.cloudflare.com/containers/configuration/wrangler/ and https://developers.cloudflare.com/durable-objects/reference/environments/).
 
 ## History
 
@@ -476,3 +522,46 @@ The facts come from the examination of the libraries, from the spike, from the r
     - ". Thus" in place of ", thus"
     - "the response gets status N" in place of "gives N"
     - "the function in the option `finally`" for itty-router (D-40, facts 20 and 21).
+- Revision 4, 2026-12-05 and 2026-12-06: the result of the test deploy, the answers of rounds 10 to 14, and the corrections after the reviews and the recipe tests of phase 3. The changes:
+  - The test deploy passed with the field `exports` (D-61, D-92, fact 25).
+  - The answers of round 10:
+    - only ULIDs in a path (D-35)
+    - the changes that need two deploys in production, and the tasks of the person (D-91)
+    - the sources of four rules of `AGENTS.md` (D-47, D-85, D-117, D-125)
+    - the handler of `forget()` as a second exception (D-22)
+    - an event with no fields (D-38)
+    - the status of each write route that makes no new aggregate (D-49)
+    - `secrets.required` in the secrets recipe (D-93).
+  - The answers of round 11:
+    - a new property of a return value in the deploy order, and the limit of `replay()` for a new column (D-91)
+    - the lookup by a field (D-46)
+    - the term Instance, also in the table of D-86.
+  - The answers of round 12:
+    - this file records the kit in a project, and `README.md` describes the project (D-116)
+    - the parts with the code of the create flow in the recipes (D-112)
+    - a method `forget()` only in a consumer that keeps data of an erased aggregate type (D-73)
+    - the new lock file for npm 10 and npm 11 (fact 26).
+  - The other corrections:
+    - the answers of the owner moved before the **(detail)** mark (D-22, D-38, D-46, D-49, D-91, D-93)
+    - the sources of four rules of `AGENTS.md` (D-51, D-61, D-77, D-80)
+    - the test of the problem responses for a new error class (D-86)
+    - the rule against a rollback, for both groups (D-91)
+    - STE corrections, for example a vertical list in D-91 and "work session" in D-92 and fact 25.
+  - The answers of round 13:
+    - the rename steps replace step 1 of the quick start and remove their own section (D-06)
+    - the tests with a path ULID that is not valid in the examples (D-86)
+    - npm 10 for each change of `package-lock.json` (D-12)
+    - `test/http/router.test.js` for the 404 of the router (D-86).
+  - The other corrections of round 13:
+    - the source of the rule for the exports of the Durable Object classes (D-61, fact 27)
+    - the rules of the route tests and of the cron test (D-86)
+    - the answer of round 7 before the **(detail)** mark (D-55)
+    - the terms Work session and Primary key
+    - the list of the code of the create flow, with the method `register()` and the router line (D-112)
+    - STE corrections in D-91, D-112, D-116, and fact 26.
+  - The answers of round 14:
+    - the flow in the section "Jobs of the libraries" of `AGENTS.md` stays the flow of the example (D-116)
+    - the first of the two changes for `ETag` keeps the body of `GET /api/users/:ulid` (D-91)
+    - the cron trigger, `scheduled()`, and a simple cron test after the recipe "remove the example" (D-79).
+  - The other corrections of round 14:
+    - the list of the corrections of round 13 in this history.
