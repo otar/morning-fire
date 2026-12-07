@@ -1,13 +1,6 @@
 import { exports } from 'cloudflare:workers';
-import { AggregateRoot, ulid } from 'durable-events';
+import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import UserRegistered from '../../src/events/UserRegistered.js';
-
-// Only the tests use this aggregate class. Its aggregate type is OtherAggregateRoot, not
-// UserAggregateRoot (D-36, D-86).
-class OtherAggregateRoot extends AggregateRoot {
-  applyEvents() {}
-}
 
 // Sends a request to the Worker, as an end user does (D-86).
 function api(method, path, body) {
@@ -18,7 +11,13 @@ function api(method, path, body) {
   });
 }
 
-describe('the user routes', () => {
+// Registers a user and returns the ULID that the controller made (D-34).
+async function register(email) {
+  const response = await api('POST', '/users', { email });
+  return (await response.json()).ulid;
+}
+
+describe('the user API routes', () => {
   it('registers a user and reads it', async () => {
     const created = await api('POST', '/users', { email: 'a@example.com' });
     expect(created.status).toBe(201);
@@ -30,34 +29,22 @@ describe('the user routes', () => {
     expect(await read.json()).toEqual({ ulid: userUlid, email: 'a@example.com' });
   });
 
-  it('accepts a repeated create request with the same ULID and the same email address', async () => {
-    const userUlid = ulid();
+  it('makes a new ULID for each request, and ignores a ULID in the body', async () => {
+    const bodyUlid = ulid();
 
-    const first = await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
-    const second = await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
-    const other = await api('POST', '/users', { ulid: userUlid, email: 'b@example.com' });
+    const first = await api('POST', '/users', { ulid: bodyUlid, email: 'a@example.com' });
+    const second = await api('POST', '/users', { ulid: bodyUlid, email: 'a@example.com' });
+    const firstUlid = (await first.json()).ulid;
+    const secondUlid = (await second.json()).ulid;
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
-    expect(other.status).toBe(409);
-    expect((await other.json()).code).toBe('DOMAIN_RULE');
-  });
-
-  it('returns status 409 DOMAIN_RULE for the ULID of an aggregate of another type', async () => {
-    const otherUlid = ulid();
-    await OtherAggregateRoot.start(otherUlid)
-      .recordThat(new UserRegistered({ email: 'a@example.com' }))
-      .save();
-
-    const response = await api('POST', '/users', { ulid: otherUlid, email: 'a@example.com' });
-
-    expect(response.status).toBe(409);
-    expect((await response.json()).code).toBe('DOMAIN_RULE');
+    expect(firstUlid).not.toBe(bodyUlid);
+    expect(secondUlid).not.toBe(firstUlid);
   });
 
   it('changes the email address of a user', async () => {
-    const userUlid = ulid();
-    await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+    const userUlid = await register('a@example.com');
 
     const changed = await api('PUT', `/users/${userUlid}/email`, { email: 'b@example.com' });
     const read = await api('GET', `/users/${userUlid}`);

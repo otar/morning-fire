@@ -15,10 +15,14 @@ Zeg({
   middleware: [logDispatch, background, traceDispatch],
 });
 
-// durable-events needs the default export of each file (fact 3 of docs/decisions.md).
+// durable-events needs the default export of each file (fact 3 of docs/decisions.md). The library
+// sorts the paths of the consumers. Thus each projection runs before each reactor (D-124).
 setupDurableEvents({
   events: import.meta.glob('./events/*.js', { eager: true, import: 'default' }),
-  consumers: import.meta.glob('./consumers/*.js', { eager: true, import: 'default' }),
+  consumers: import.meta.glob(['./consumers/projections/*.js', './consumers/reactors/*.js'], {
+    eager: true,
+    import: 'default',
+  }),
 });
 
 export { EventStore } from 'durable-events';

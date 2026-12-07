@@ -1,4 +1,4 @@
-// The command to send the welcome email to a new user. 50-WelcomeEmailReactor dispatches this
+// The command to send the welcome email to a new user. WelcomeEmailReactor dispatches this
 // command (D-57).
 export default class SendWelcomeEmail {
   /** @param {{ userUlid: string, email: string, idempotencyKey: string }} fields */

@@ -1,11 +1,11 @@
 import { Zeg } from '@otar/zeg';
 import { testEvent } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import SendWelcomeEmail from '../../src/commands/SendWelcomeEmail.js';
-import WelcomeEmailReactor from '../../src/consumers/50-WelcomeEmailReactor.js';
-import UserRegistered from '../../src/events/UserRegistered.js';
+import SendWelcomeEmail from '../../../src/commands/SendWelcomeEmail.js';
+import WelcomeEmailReactor from '../../../src/consumers/reactors/WelcomeEmailReactor.js';
+import UserRegistered from '../../../src/events/UserRegistered.js';
 
-describe('50-WelcomeEmailReactor', () => {
+describe('WelcomeEmailReactor', () => {
   it('dispatches SendWelcomeEmail with the event ULID as the idempotency key', async () => {
     // A fake handler puts each message into the array `sent`. This Zeg() call replaces the handlers
     // of src/index.js for the tests of this file (D-89).

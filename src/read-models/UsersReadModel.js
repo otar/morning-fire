@@ -14,7 +14,7 @@ export class UsersReadModel extends DurableObject {
     });
   }
 
-  // Writes a user for 10-UsersProjection. The version guard keeps the row if an event comes again, or
+  // Writes a user for UsersProjection. The version guard keeps the row if an event comes again, or
   // if an older event comes (D-56).
   /**
    * @param {{ ulid: string, email: string, version: number }} user

@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in fifteen rounds of questions on 2026-12-05 and 2026-12-06. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request.
+The owner made the decisions in sixteen rounds of questions from 2026-12-05 to 2026-12-07. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -24,12 +24,12 @@ To change a decision, change this file first. Then change the documents and the 
 - **Review kit:** the throwaway project of the review of revision 1 (fact 20).
 - **ULID:** an ID of 26 capital Crockford base32 characters. ULIDs sort in the order of their time. durable-events makes a ULID with `ulid()`. `isUlid()` returns `true` only for a valid ULID.
 - **Message, kind, command, query, dispatch, handler, pair, key, middleware function, background command, glob output:** the terms of Zeg (Zeg `docs/decisions.md`, section Terms).
-- **Glob folder:** a folder that `import.meta.glob` reads: `src/commands/`, `src/queries/`, `src/events/`, or `src/consumers/`.
+- **Glob folder:** a folder that `import.meta.glob` reads: `src/commands/`, `src/queries/`, `src/events/`, `src/consumers/projections/`, or `src/consumers/reactors/` (D-123).
 - **Aggregate, event, consumer, event store, delivery:** the terms of durable-events.
-- **Aggregate type:** the class of an aggregate, for example `UserAggregateRoot` (D-36, D-47).
+- **Aggregate type:** the class of an aggregate, for example `UserAggregateRoot` (D-47, D-73).
 - **Upcaster:** a function in `static upcasters` of an event class. It changes the fields of a stored event by one version. durable-events runs the upcasters each time it reads a stored event (D-73).
-- **Projection:** a consumer that writes a read model.
-- **Reactor:** a consumer that dispatches a follow-up command.
+- **Projection:** a consumer that writes a read model. Its file is in `src/consumers/projections/` (D-124).
+- **Reactor:** a consumer that dispatches a follow-up command. Its file is in `src/consumers/reactors/` (D-124).
 - **Outside effect:** a change outside the event store and the read models, for example an email or a call to a webhook.
 - **Idempotency key:** a value in a command for an outside effect. If two commands have the same idempotency key, the service of the outside effect (for example an email service) does the work only one time (D-28, D-57). This is not the Zeg term "key".
 - **Read model:** the data that query handlers read.
@@ -38,9 +38,13 @@ To change a decision, change this file first. Then change the documents and the 
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row.
 - **Migration:** a SQL change of the database of a read-model class. durable-migrations runs it. This is not the Wrangler field `migrations` (D-61).
 - **Object key:** a key of a JavaScript object, for example the name of a migration in `migrations` (D-64). This is not the Zeg term "key".
-- **Route:** an HTTP method and a path under `/api`, and the function that itty-router calls for them.
+- **Route:** an HTTP method and a path, and the controller that itty-router calls for them (D-47).
+- **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
+- **Web route:** a route with a path outside `/api`. Its controller returns an HTML page (D-40).
+- **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
 - **Problem response:** a response in the form of RFC 9457, with the content type `application/problem+json` (D-42).
-- **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). A route helper is a helper for the routes (D-48). The shared zod schemas are also in `src/lib/`.
+- **Error page:** a small HTML page with the status of an error. The web router returns it (D-42).
+- **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). A route helper is a helper for the controllers (D-48). The shared zod schemas are also in `src/lib/`.
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
 - **Recipe:** a section of `README.md` or `AGENTS.md` that gives the steps or the code for one task. This is not the Zeg term "recipe".
@@ -56,7 +60,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Scope
 
-- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
+- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
 - **D-02** The kit uses these libraries and tools: Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router.
 - **D-03** The kit has no TypeScript source files. All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-80). **(detail)** One generated declaration file, `worker-configuration.d.ts`, is in the repository (D-81).
 - **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
@@ -118,39 +122,39 @@ To change a decision, change this file first. Then change the documents and the 
 
   | Library | Job |
   | --- | --- |
-  | itty-router | Finds the route for a request under `/api`. |
+  | itty-router | Finds the route for a request: an API route under `/api`, or a web route. |
   | zod | Validates the input of a route (D-30). |
   | Zeg | Dispatches each write as a command and each read as a query. |
   | durable-events | Keeps the events of the aggregates, and delivers new events to the consumers. |
   | durable-migrations | Runs the migrations of each read-model class (D-63). |
 
-- **D-21** A route makes a message and calls `command()` or `query()`. A route does not load an aggregate, and it does not read a read model.
+- **D-21** A controller makes a message and calls `command()` or `query()`. A controller does not load an aggregate, and it does not read a read model.
 - **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). The handler of `forget()` is a second exception. It loads the aggregate to make sure that the aggregate exists. Then it calls `forget()` of the aggregate class, not `save()` (D-73).
 
-  **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). D-36 gives the retry rule of the create handler.
+  **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). The handler calls the method of the aggregate and `save()` in two separate statements (D-52).
 
 - **D-23** A query handler reads only read models. It does not load an aggregate.
 - **D-24** Usually, consumers run after `save()`, in the same request. A projection writes a read model. A reactor dispatches a follow-up command. **(detail)** If another request holds the delivery lease of the aggregate, that request delivers the events. After a consumer error, the next `save()` of the aggregate or the cron trigger (D-79) delivers them. Thus, after a response with a 2xx status, a read model can still contain the old data.
-- **D-25** **(detail)** Zeg dispatches run only in the Worker: in routes and in consumers. Consumers also run in `scheduled()` (D-79). A handler does not call `command()` or `query()`. A follow-up command comes from a reactor (D-24). A Durable Object class never calls `command()` or `query()`. The reason: all writes start in the Worker, and a read-model class keeps only its own read model.
-- **D-26** **(detail)** Zeg gives no context to handlers. Thus a route puts all request data that a handler needs into the message. A handler imports `env` from `'cloudflare:workers'` for the bindings. The kit keeps no request data in module-level variables, because one isolate serves many requests at the same time.
+- **D-25** **(detail)** Zeg dispatches run only in the Worker: in controllers and in consumers. Consumers also run in `scheduled()` (D-79). A handler does not call `command()` or `query()`. A follow-up command comes from a reactor (D-24). A Durable Object class never calls `command()` or `query()`. The reason: all writes start in the Worker, and a read-model class keeps only its own read model.
+- **D-26** **(detail)** Zeg gives no context to handlers. Thus a controller puts all request data that a handler needs into the message. A handler imports `env` from `'cloudflare:workers'` for the bindings. The kit keeps no request data in module-level variables, because one isolate serves many requests at the same time.
 - **D-27** **(detail)** The flow of a write and a read in the example:
 
   ```
   POST /api/users
-    -> itty-router -> route function
+    -> itty-router: router.js -> API router -> registerUserController
     -> zod validates the body
+    -> ulid() makes the ULID of the new user (D-34)
     -> command(new RegisterUser({ userUlid, email }))
     -> Zeg middleware: logDispatch, background, traceDispatch
-    -> RegisterUserHandler: UserAggregateRoot.start(userUlid).register(email).save()
-         (a repeated ULID: D-36)
+    -> RegisterUserHandler: UserAggregateRoot.start(userUlid), then register(email), then save()
          -> EventStore (Durable Object of durable-events) stores UserRegistered
          -> the consumers run in the same request:
-              10-UsersProjection      -> UsersReadModel (Durable Object with durable-migrations)
-              50-WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
+              projections/UsersProjection   -> UsersReadModel (Durable Object with durable-migrations)
+              reactors/WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
     -> 201 { "ulid": "..." }
 
   GET /api/users/:ulid
-    -> itty-router -> route function
+    -> itty-router: router.js -> API router -> getUserController
     -> pathUlid(): the isUlid() check of the path ULID (D-35)
     -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
     -> 200 { "ulid": "...", "email": "..." }
@@ -161,15 +165,13 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Validation and messages
 
-- **D-30** zod validates input only in the routes. Messages have no schema. **(detail)** Each route has its own zod schema for the request body and for the query string. A route schema can use shared parts from `src/lib/`, for example a schema for an email address (D-121). A route makes sure with `isUlid()`, not with zod, that a ULID in a path parameter is valid (D-35).
+- **D-30** zod validates input only in the controllers. Messages have no schema. Each controller writes its `z.object()` inline, in the controller function. **(detail)** Each controller has its own zod schema for the request body and for the query string. A controller schema can use shared parts from `src/lib/`, for example a schema for an email address (D-121). A controller makes sure with `isUlid()`, not with zod, that a ULID in a path parameter is valid (D-35).
 - **D-31** Commands that a reactor dispatches get no validation. **(detail)** The reactor makes the message from the data of an event. The aggregate recorded this data from validated input.
 - **D-32** The kit uses the classic `zod` API in all files. It does not use `zod/mini`. **(detail)** The reason: `zod/mini` throws `$ZodError`, and `$ZodError` is not `instanceof ZodError` from `zod` (fact 9). Thus one API keeps one error class. The classic API is 19 KB larger after gzip (fact 10).
-- **D-33** **(detail)** A message class is a named class with one constructor parameter: an object with named fields. The constructor copies each field to the message. For example: `new RegisterUser({ userUlid, email })`. The reason: a new field does not change the order of other parameters. Zeg rejects a plain object as a message (fact 5). Thus the route always uses `new`.
-- **D-34** A create route gets the ULID of the new aggregate from the request body. If the body has no ULID, the route calls `ulid()` of durable-events. The route makes sure with `isUlid()` that a ULID from the body is valid. The route puts the ULID into the message, and it returns the ULID in the response with status 201. **(detail)** The zod schema of the body calls `isUlid()` in a `refine()` check. Thus a body ULID that is not valid causes a `ZodError`, and the response gets status 400 (D-43).
-- **D-35** A path contains only ULIDs. Each other value of a request is in the query string or in the body, and a zod schema validates it (D-30). The reason: itty-router does not decode the values of a path, and `decodeURIComponent()` throws a `URIError` for a bad percent code. **(detail)** A route makes sure with `isUlid()` that a ULID in a path parameter is valid. If the ULID is not valid, the route throws a `NotFoundError`, and the response gets status 404, as in the durable-events README. If a ULID in a request body is not valid, the response gets status 400, because this is an error of the input.
-- **D-36** A repeated create request with the same ULID and the same data gets status 201 again. Thus an end user can send a create request again after a timeout or after a `ConsumerError` (D-44).
-
-  `RegisterUserHandler` catches the `ConcurrencyError` of `save()` and loads the user. If the email address is the same, the handler returns. If the email address is different, the handler throws a `DomainRuleError` (D-41). If `load()` throws `AGGREGATE_TYPE_MISMATCH`, the handler also throws a `DomainRuleError`. The response then gets status 409 with the code `DOMAIN_RULE`. This is the pattern of the durable-events README, section "A create request that comes again".
+- **D-33** **(detail)** A message class is a named class with one constructor parameter: an object with named fields. The constructor copies each field to the message. For example: `new RegisterUser({ userUlid, email })`. The reason: a new field does not change the order of other parameters. Zeg rejects a plain object as a message (fact 5). Thus the controller always uses `new`.
+- **D-34** A create controller makes the ULID of the new aggregate with `ulid()` of durable-events. The request body has no ULID. The controller puts the ULID into the message, and it returns the ULID in the response with status 201. **(detail)** The zod schema of the body has no field `ulid`. zod removes each unknown field. Thus a field `ulid` in the body changes nothing.
+- **D-35** A path contains only ULIDs. Each other value of a request is in the query string or in the body, and a zod schema validates it (D-30). The reason: itty-router does not decode the values of a path, and `decodeURIComponent()` throws a `URIError` for a bad percent code. **(detail)** A controller makes sure with `isUlid()` that a ULID in a path parameter is valid. If the ULID is not valid, the controller throws a `NotFoundError`, and the response gets status 404, as in the durable-events README. If a ULID in a body or in a query string is not valid, the response gets status 400. This is an error of the input.
+- **D-36** The kit has no protection against a repeated create request. The controller makes a new ULID for each request (D-34). Thus a repeated request makes a second aggregate. `RegisterUserHandler` only calls `start()`, `register()`, and `save()`. **(detail)** After a response with status 202, the event store contains the user (D-44). Thus the end user does not send the request again. A project that must accept a repeated create request can use the pattern of the durable-events README, section "A create request that comes again".
 
 - **D-37** **(detail)** If the body of a request is not JSON, `readBody()` throws a `ZodError` with one issue: `{ path: [], code: 'custom', message: 'The body is not JSON.' }`. Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43).
 - **D-38** An event with no fields has no constructor, for example `export default class UserDeactivated {}`. **(detail)** An event class with fields has one constructor parameter: an object with named fields, the same form as a message class (D-33). For example: `new UserRegistered({ email })`.
@@ -177,12 +179,20 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## HTTP
 
-- **D-40** The kit uses itty-router 5. **(detail)** The kit uses the export `Router`, with the base path `/api`. The `catch` option of the router changes each error into a problem response (D-42). The function in the option `finally` returns a 404 problem response if no route returns a response. This applies to unknown paths under `/api` and to the paths outside `/api` that match no asset (D-78). The reason: `Router` has no default 404 (fact 21).
+- **D-40** The kit uses itty-router 5. `src/http/router.js` contains the configuration of the routers, but no route. Each routes file exports a function that gets a router and adds its routes: `apiRoutes(router)` in `src/http/routes/api.js`, and `webRoutes(router)` in `src/http/routes/web.js`. The API routes have the base path `/api`. The web routes have each other path. The main router sends each request under `/api` to the API router, and each other request to the web router. A request outside `/api` that matches no asset and no web route gets an error page with status 404 (D-42, D-78).
+
+  **(detail)** The kit uses the export `Router`. `src/http/router.js` makes three routers:
+  - The API router has the base path `/api`. The function in its option `catch` changes each error into a problem response (D-42). The function in its option `finally` returns a 404 problem response if no API route returns a response.
+  - The web router has no base path. The function in its option `catch` changes each error into an error page (D-42). The function in its option `finally` returns a 404 error page if no web route returns a response. This applies to the paths outside `/api` that match no asset (D-78).
+  - The main router uses the pattern `/api/*` for the API router, and the pattern `*` for the web router. The Worker entry gives each request to the main router.
+
+  The reason for the functions in the option `finally`: `Router` has no default 404 (fact 21).
+
 - **D-41** **(detail)** The kit has two error classes for the domain, in `src/lib/errors.js`:
-  - `NotFoundError`: a query or a command does not find its aggregate or its row. A route also throws it for a path ULID that is not valid (D-35).
+  - `NotFoundError`: a query or a command does not find its aggregate or its row. A controller also throws it for a path ULID that is not valid (D-35).
   - `DomainRuleError`: an aggregate method or a command handler refuses the command, because a rule of the domain does not permit it.
-- **D-42** Each response for an error is a problem response (RFC 9457, `application/problem+json`). **(detail)** The members are `type` (always `about:blank`), `title` (the HTTP status text), `status`, `detail`, and the extension member `code`. For a validation error, the extension member `errors` contains the zod issues (`path`, `code`, `message`).
-- **D-43** **(detail)** The status of each error:
+- **D-42** Each response for an error of an API route is a problem response (RFC 9457, `application/problem+json`). Each response for an error of a web route is an error page: a small HTML page with the status. **(detail)** The members of a problem response are `type` (always `about:blank`), `title` (the HTTP status text), `status`, `detail`, and the extension member `code`. For a validation error, the extension member `errors` contains the zod issues (`path`, `code`, `message`). An error page contains the status, the HTTP status text, and the `detail` of the error.
+- **D-43** `toProblem()`, `notFound()`, and `problem()` are in `src/http/router.js`. The kit has no file `src/http/problem.js`. One shared function, `describeError()`, gives the status of each error for the problem response and for the error page. **(detail)** The status of each error:
 
   | Error                                                      | Status | `code`              |
   | ---------------------------------------------------------- | ------ | ------------------- |
@@ -194,24 +204,27 @@ To change a decision, change this file first. Then change the documents and the 
   | `PAYLOAD_TOO_LARGE`                                        | 413    | `PAYLOAD_TOO_LARGE` |
   | Each other error, also `ZegError`                          | 500    | `INTERNAL`          |
 
-  In the create flow, the handler changes `AGGREGATE_TYPE_MISMATCH` into a `DomainRuleError` (D-36). For status 500, `detail` does not contain the text of the error. The route writes the full error to the log (D-72).
+  The API router and the web router use the same table. `describeError()` gives the status, the `code`, and the `detail` of each error. `toProblem()` makes the problem response from these values, and `toErrorPage()` makes the error page. For status 500, `detail` does not contain the text of the error. The function writes the full error to the log (D-72).
 
-- **D-44** **(detail)** After a `ConsumerError` from a command, the event store contains the events. Thus the route does not return a problem response. The response gets status 202 and the normal body. The route writes `error.toJSON()` to the log (D-72). The route does not run the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17).
-- **D-45** The example has four routes: register a user, change the email address, get one user, and list users. **(detail)** The paths, the input, and the status codes:
+- **D-44** **(detail)** After a `ConsumerError` from a command, the event store contains the events. Thus the controller does not return a problem response. The response gets status 202 and the normal body. The controller writes `error.toJSON()` to the log (D-72). The controller does not run the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17).
+- **D-45** The example has four API routes: register a user, change the email address, get one user, and list users. It also has one web route: an HTML page with the email address of one user. Each error of the web route gets an error page (D-42). **(detail)** The paths, the input, and the status codes:
 
   | Route | Input | Message | Success |
   | --- | --- | --- | --- |
-  | `POST /api/users` | body `{ email, ulid? }` | `RegisterUser` | 201 `{ ulid }` |
+  | `POST /api/users` | body `{ email }` | `RegisterUser` | 201 `{ ulid }` |
   | `PUT /api/users/:ulid/email` | path `ulid`, body `{ email }` | `ChangeUserEmail` | 204 |
   | `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email }` |
   | `GET /api/users` | query `limit`, `after` | `ListUsers` | 200 `{ users, next }` |
+  | `GET /users/:ulid` | path `ulid` | `GetUser` | 200, an HTML page with the email address |
 
-- **D-46** A lookup by a field is a list query with the field in the query string, because a path contains only ULIDs (D-35). An example is `GET /api/users?email=...` with the query `ListUsersByEmail` (D-50). If no row matches, the query returns an empty list, and the response gets status 200. If two list queries use one path, the route selects the query from the validated query string.
+  A file in `public/` comes before the Worker (D-78). Thus a web route cannot use the path of a file in `public/`, for example `/`.
 
-  **(detail)** A list query returns the rows in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last row of the earlier page. `next` is the ULID of the last row, or `null` on the last page. The route validates `limit` and `after`, and it gives the default of `limit` (D-30).
+- **D-46** A lookup by a field is a list query with the field in the query string, because a path contains only ULIDs (D-35). An example is `GET /api/users?email=...` with the query `ListUsersByEmail` (D-50). If no row matches, the query returns an empty list, and the response gets status 200. If two list queries use one path, the controller selects the query from the validated query string.
 
-- **D-47** **(detail)** `src/http/router.js` contains the list of all routes. The route functions for one aggregate type are in one file, for example `src/http/users.js` for the user. If two routes can match the same path, the route with the fixed path comes first in the list. The reason: itty-router calls the first route that matches and returns a response (itty-router `Router.mjs`).
-- **D-48** **(detail)** A route uses the route helpers of `src/lib/request.js` (D-121). If the path has a ULID, the route first gets it with `pathUlid()` (D-35). Then `readBody()` validates the body (D-37), and `schema.parse(request.query)` validates the query string (D-30). A route for a write calls `runCommand()`. This helper applies D-44. A route for a read calls `query()`.
+  **(detail)** A list query returns the rows in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last row of the earlier page. `next` is the ULID of the last row, or `null` on the last page. The controller validates `limit` and `after`, and it gives the default of `limit` (D-30).
+
+- **D-47** Each controller is in `src/http/controllers/`: the API controllers in `api/`, and the web controllers in `web/`. The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController`. The same rule applies to the API controllers and to the web controllers. The folder shows the kind. **(detail)** `src/http/routes/api.js` contains the list of all API routes, and `src/http/routes/web.js` contains the list of all web routes (D-40). The controllers of one aggregate type and one kind are in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` for the user. If two routes of one list can match the same path, the route with the fixed path comes first in the list. The reason: itty-router calls the first route that matches and returns a response (itty-router `Router.mjs`).
+- **D-48** **(detail)** A controller uses the route helpers of `src/lib/request.js` (D-121). If the path has a ULID, the controller first gets it with `pathUlid()` (D-35). Then `readBody()` validates the body (D-37), and `schema.parse(request.query)` validates the query string (D-30). A controller for a write calls `runCommand()`. This helper applies D-44. A controller for a read calls `query()`. An API controller returns JSON. A web controller returns an HTML page from `htmlPage()` of `src/lib/html.js`. It changes each value in the page with `escapeHtml()`. Then a value cannot add HTML to the page.
 - **D-49** A write route that makes no new aggregate returns status 204 without a body. These are a `PUT` route, a `POST` route for an action, and a `DELETE` route. After a `ConsumerError`, the response of such a route gets status 202 and no body. **(detail)** The reason: the normal response (204) has no body (D-44, D-45).
 
 ## Aggregates, events, and the event store
@@ -224,23 +237,26 @@ To change a decision, change this file first. Then change the documents and the 
   | Query | `Get` or `List` and a noun | `GetUser`, `ListUsers` |
   | Event | Noun and past tense | `UserRegistered`, `UserEmailChanged` |
   | Aggregate | Noun and `AggregateRoot` | `UserAggregateRoot` |
-  | Consumer file | Two digits, a hyphen, and a name | `10-UsersProjection.js`, `50-WelcomeEmailReactor.js` |
+  | Projection | Noun and `Projection`, in `src/consumers/projections/` | `UsersProjection.js` |
+  | Reactor | Noun and `Reactor`, in `src/consumers/reactors/` | `WelcomeEmailReactor.js` |
   | Read-model class | Plural noun and `ReadModel` | `UsersReadModel` |
+  | Controller | Message name and `Controller`, in lower camel case | `registerUserController`, `getUserController` |
 
-  An event class name and an aggregate class name are stored data. To rename one of them, add the old name to `static formerNames`.
+  A consumer file name has no number. The folder of a consumer sets its order (D-124). An event class name and an aggregate class name are stored data. To rename one of them, add the old name to `static formerNames`.
 
 - **D-51** **(detail)** Events are plain classes without zod. durable-events does not run the constructor of a stored event. Thus a check in the constructor does not run when an aggregate loads. The fields of an event have only JSON values, and no field has the name `meta` or `constructor` (durable-events README, section Events).
-- **D-52** **(detail)** The example aggregate `UserAggregateRoot` has these rules:
-  - `register(email)` throws a `DomainRuleError` if the aggregate has a `UserRegistered` event already. The create flow does not get this error, because `start()` returns an aggregate without events. A repeated ULID causes a `ConcurrencyError` in `save()` (D-36).
-  - `changeEmail(email)` throws a `NotFoundError` if the user does not exist (version 0). If the email address is the same, it records nothing.
+- **D-52** An aggregate method returns nothing. The command handler calls the method. Then the handler calls `save()` in a separate statement. **(detail)** The example aggregate `UserAggregateRoot` has these rules:
+  - `register(email)` throws a `DomainRuleError` if the aggregate has a `UserRegistered` event already. The create flow does not get this error, because `start()` returns an aggregate without events.
+  - `changeEmail(email)` throws a `NotFoundError` if the user does not exist. The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
+  - If the email address is the same, `changeEmail()` returns at once and records nothing. Then `save()` stores no event, and the consumers do not run. Thus a repeated `PUT` request gives the same result.
 - **D-53** The example does not make email addresses unique across users. `README.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `README.md` names this pattern.
 - **D-54** The Worker exports the `EventStore` class of durable-events. The kit has no subclass of `EventStore`. **(detail)** The reason: a table or a method of a subclass can break the library (facts 6 and 7).
 - **D-55** `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` links to this rule (D-04). **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`.
 
 ## Consumers
 
-- **D-56** **(detail)** `10-UsersProjection` writes each user event to `UsersReadModel`. Each write has a version guard. Thus an event that comes again, or an older event, changes nothing.
-- **D-57** `50-WelcomeEmailReactor` dispatches `SendWelcomeEmail` for each `UserRegistered`. It has `static replay = false`. It gives `event.meta.eventUlid` as the idempotency key in the message.
+- **D-56** **(detail)** `UsersProjection` writes each user event to `UsersReadModel`. Each write has a version guard. Thus an event that comes again, or an older event, changes nothing.
+- **D-57** `WelcomeEmailReactor` dispatches `SendWelcomeEmail` for each `UserRegistered`. It has `static replay = false`. It gives `event.meta.eventUlid` as the idempotency key in the message.
 - **D-58** `SendWelcomeEmailHandler` only writes a log line, because the kit has no email service. It is the handler for an outside effect of D-22. Thus it uses no aggregate.
 - **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The `AGENTS.md` recipe "add a consumer" (D-112) gives these rules.
 
@@ -258,7 +274,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-70** The kit uses the three middleware functions of the Zeg example Worker (`examples/basic-worker/` of `otar/zeg`), in this order: `logDispatch`, `background`, `traceDispatch`. The kit changes `logDispatch`: it writes each log line as one JSON object (D-77), and it does not write the full error (D-72). **(detail)** `background` also writes each log line as one JSON object (D-77). The files are in `src/middleware/`, outside the glob folders.
 - **D-71** **(detail)** `background` runs a command with `static background = true` through `waitUntil()`. The caller does not wait, and nothing runs the command again after an error. The example has no background command. `AGENTS.md` says: use a background command only for work whose loss after an error is acceptable. `AGENTS.md` also says: never use a background command in a consumer (D-59).
-- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the route writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). Here, "the route" includes the route helper `runCommand()` and the function `toProblem()` in the option `catch` of the router. This rule has two exceptions:
+- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the route writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). Here, "the route" includes the controller and the route helper `runCommand()`. It also includes `toProblem()` and `toErrorPage()` in the option `catch` of the API router and of the web router. This rule has two exceptions:
   - The `background` middleware writes the error of a background command, because no caller gets this error (D-71).
   - In the durable-events pattern "A reactor that makes a new aggregate" (D-59), the consumer writes `error.toJSON()`.
 
@@ -272,7 +288,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
 - **D-78** The Worker serves static assets from `public/`. The API is under `/api`.
 
-  **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the Worker returns a 404 problem response (D-40).
+  **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40).
 
 - **D-79** After the recipe "remove the example", step 10 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
 
@@ -287,14 +303,12 @@ To change a decision, change this file first. Then change the documents and the 
 ## Tests
 
 - **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`. A project keeps at least one test file. The reason: without a test file, `vitest run` exits with code 1, and the check script fails (D-82).
-- **D-86** `test/http/problem.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error class of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, and D-72:
+- **D-86** `test/http/router.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error class of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, and D-72:
   - the status and the `code`
   - for `VALIDATION`, the member `errors`
   - for status 500: one log line, and a `detail` without the text of the error.
 
-  A route test sends a `POST` with the ULID of an aggregate that has another aggregate type. The response gets status 409 with the code `DOMAIN_RULE` (D-36). The test makes this aggregate with a test-only aggregate class.
-
-  If a route has a path ULID, its tests send an unknown ULID and a ULID that is not valid (D-35). Each of these requests gets status 404. The examples of the kit and of the recipes obey this rule. `test/http/router.test.js` does a test of the 404 problem response for a path that no route handles (D-40). The recipe "remove the example" keeps this file.
+  If a route has a path ULID, its tests send an unknown ULID and a ULID that is not valid (D-35). Each of these requests gets status 404. The examples of the kit and of the recipes obey this rule. `test/http/router.test.js` also does a test of `toErrorPage()`, and of the 404 problem response and the 404 error page for a path that no route handles (D-40). The recipe "remove the example" keeps this file.
 
   **(detail)** Each route has a test of the success. If the route has a body or a query string, it also has a test of the status 400. A project without a cron trigger has no cron test (D-79). The test layers:
 
@@ -305,6 +319,7 @@ To change a decision, change this file first. Then change the documents and the 
   | Read-model class | A new instance runs all migrations, and each RPC method works |
   | Route | `exports.default.fetch()` from `'cloudflare:workers'`, with a setup file that imports `'cloudflare:test'` (D-88) |
   | Problem response | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response |
+  | Error page | `toErrorPage()` with a fake error, then the status, the content type, and the text of the page |
   | Cron | `exports.default.scheduled()` from `'cloudflare:workers'`: `scheduled()` calls `redeliver()` and `stats()` |
 
   The type of `exports.default` has no method `scheduled()`. Thus the cron test casts `exports.default` with JSDoc, first to `unknown` and then to `{ scheduled(): Promise<unknown> }`. This form passes the type check (D-80). The cron test does not import `src/index.js`.
@@ -327,7 +342,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   If old events must fill a new column, `replay()` is not sufficient. The version guard refuses an event that is older than the row (D-56). Then the agent tells the person this limit, and asks what to do.
 
-  In production, the first change of the recipe for `ETag` and `If-Match` adds the version to the return value of `getUser()`. In this change, the route `GET /api/users/:ulid` removes the version from the body. Thus the body stays the same. The second change gives the version in the `ETag` header (D-73).
+  In production, the first change of the recipe for `ETag` and `If-Match` adds the version to the return value of `getUser()`. In this change, the controller of `GET /api/users/:ulid` removes the version from the body. Thus the body stays the same. The second change gives the version in the `ETag` header (D-73).
 
   **(detail)** During a deploy, a Worker with the new code can call an instance with the old code (durable-migrations `docs/test-and-deploy.md`). Then a new property of a return value is `undefined`. The old code cannot load the new events of a later deploy (durable-events README, section "Run and deploy"). Thus a person must not roll back past a deploy that stored new events. This rule is for both groups (D-04).
 
@@ -348,7 +363,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are in `AGENTS.md`, and `README.md` links to them (D-112).
 
-  A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `20-WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
+  A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
 
 - **D-110** `README.md` is for people. It contains the purpose, the quick start, the architecture, the scripts, and the folder layout. It also contains the deploy, the recipes for people (D-17, D-73, D-77, D-91, D-93), and the version list (D-13). It also gives the steps to rename a project (D-06), and links to the rules for both groups (D-04).
 - **D-111** `AGENTS.md` is for coding agents. It contains these parts:
@@ -359,7 +374,7 @@ To change a decision, change this file first. Then change the documents and the 
   - the definition of done (D-82)
   - a list of forbidden actions
   - a digest of the library rules (D-113).
-- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUser()`, the router line, and their tests. Thus this code stays in `AGENTS.md` after the recipe "remove the example". **(detail)** The recipes in `AGENTS.md` are:
+- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `AGENTS.md` after the recipe "remove the example". **(detail)** The recipes in `AGENTS.md` are:
   - add a command
   - add a query
   - add an event
@@ -372,7 +387,7 @@ To change a decision, change this file first. Then change the documents and the 
   - guard against lost updates with `ETag` and `If-Match` (D-73)
   - remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
-- **D-114** `AGENTS.md` shows the place for authentication. The route makes sure that the request is authenticated. Then the route puts the ID of the end user into the message.
+- **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
 - **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error class (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
@@ -385,29 +400,34 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Folder layout
 
-- **D-120** **(detail)** The folders are flat by kind. Phase 2 gives each file.
+- **D-120** **(detail)** The folders are by kind. `src/http/` and `src/consumers/` have one subfolder for each kind. Phase 2 gives each file. Round 16 added the subfolders.
 
   ```
   public/               static assets
   src/
     index.js            Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
-    http/               router, routes, problem responses
+    http/
+      router.js         the routers, the problem responses, and the error pages
+      routes/           api.js and web.js: the lists of the routes
+      controllers/      api/ and web/: the controllers of each aggregate type
     commands/           Zeg pairs only: X.js and XHandler.js
     queries/            Zeg pairs only
     aggregates/         XAggregateRoot.js
     events/             one class in each file, class name = file name
-    consumers/          NN-Name.js: projections and reactors
+    consumers/
+      projections/      the consumers that write a read model
+      reactors/         the consumers that dispatch a follow-up command
     read-models/        X.js and X.migrations.js for each read-model class
     middleware/         Zeg middleware functions
-    lib/                helpers, route helpers, and shared zod schemas
+    lib/                helpers, route helpers, HTML helpers, and shared zod schemas
   test/                 the same folders as src/
   docs/decisions.md     this file
   ```
 
-- **D-121** **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). Helpers and shared zod schemas are in `src/lib/`. The route helpers are in `src/lib/request.js` (D-48). Thus `src/http/` contains only the router, the routes, and the problem responses (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
+- **D-121** **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). Helpers and shared zod schemas are in `src/lib/`. The route helpers are in `src/lib/request.js`, and the HTML helpers are in `src/lib/html.js` (D-48). Thus `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
 - **D-122** **(detail)** The kit keeps at least one pair in `src/commands/` and one in `src/queries/`. If a project removes all pairs of one kind, it must also remove the option of that kind from `Zeg()`. The reason: Zeg stops the Worker for a glob output with no files (fact 4).
-- **D-123** **(detail)** Each glob reads only the top level of its folder (`*.js`), because the folders are flat (D-120). Zeg and durable-events do not get a file in a subfolder of a glob folder.
-- **D-124** **(detail)** The two digits of a consumer file name set the order of the consumers (D-50). A projection uses a lower number than a reactor.
+- **D-123** **(detail)** Each glob reads only the top level of its glob folder (`*.js`). The glob of the consumers has two patterns: `./consumers/projections/*.js` and `./consumers/reactors/*.js`. Zeg and durable-events do not get a file in a subfolder of a glob folder.
+- **D-124** The folder of a consumer sets its order. Each projection runs before each reactor. The file names have no numbers (D-50). **(detail)** durable-events sorts the paths of a glob by character code (durable-events `src/config.js`). The path `./consumers/projections/` comes before the path `./consumers/reactors/`. In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The durable-events README gives numbers in the file names. The kit does not need these numbers. A projection writes only its own read model. A reactor uses only the event, not a read model (durable-events README, section Consumers).
 - **D-125** **(detail)** An aggregate class extends `AggregateRoot`, and it is the default export of its file in `src/aggregates/`. In `applyEvents()`, a `switch (true)` with `instanceof` cases gives each case the type of its event class (D-80). An aggregate has no field with the names `ulid`, `version`, `unsavedEvents`, `recordThat`, `save`, or `withMetadata`. `AggregateRoot` uses these names, and `load()`, `start()`, and `fromHistory()` throw a `USAGE` error for such a field (durable-events `src/aggregate-root.js`, constant `RESERVED`).
 - **D-126** **(detail)** The Worker entry `src/index.js` has this order: `Zeg()`, `setupDurableEvents()`, the class exports, and the default export.
 
@@ -568,3 +588,14 @@ The facts come from the examination of the libraries, from the spike, from the r
 - Revision 5, 2026-12-06: the answers of round 15. The changes:
   - The repository `otar/durable-events` is public (D-11).
   - `README.md` and `AGENTS.md` have no text about the private repository now (D-11).
+- Revision 6, 2026-12-07: the answers of round 16. The changes:
+  - The HTTP layer has routers, routes, and controllers (D-40, D-47, D-48):
+    - `src/http/router.js` contains the configuration of the routers, the problem responses, and the error pages. `src/http/problem.js` is removed.
+    - `src/http/routes/api.js` and `src/http/routes/web.js` contain the lists of the routes.
+    - The controllers are in `src/http/controllers/api/` and `src/http/controllers/web/`. Each controller writes its `z.object()` inline (D-30).
+  - The example has a web route with an HTML page, and the web errors get an error page (D-42, D-43, D-45, D-78).
+  - The create controller makes the ULID. The create handler has no retry code, and a repeated create request makes a second aggregate (D-34, D-36).
+  - An aggregate method returns nothing. The handler calls `save()` in a separate statement (D-22, D-52).
+  - The consumers are in `src/consumers/projections/` and `src/consumers/reactors/`. Their file names have no numbers (D-50, D-123, D-124).
+  - New terms: API route, web route, controller, and error page. The terms Route, Glob folder, Projection, Reactor, and Helper changed.
+  - The tests of `toProblem()` moved to `test/http/router.test.js`. The route test of the ULID of another aggregate type is removed (D-86).

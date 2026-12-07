@@ -1,11 +1,11 @@
 # morning-fire
 
-morning-fire is a starter kit for one Cloudflare Worker in JavaScript. It contains a JSON API under `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature (D-45). The section [API](#api) gives its routes.
+morning-fire is a starter kit for one Cloudflare Worker in JavaScript. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature (D-45). The section [API](#api) gives its routes.
 
 The kit uses these libraries and tools (D-02):
 
 - Vite with `@cloudflare/vite-plugin`: the dev server and the build.
-- itty-router: the routes under `/api`.
+- itty-router: the API routes under `/api`, and the web routes outside `/api`.
 - zod: the validation of the input.
 - Zeg: commands and queries (CQRS).
 - durable-events: aggregates, events, and consumers, with a Durable Object as the event store.
@@ -38,15 +38,15 @@ You need Node.js `^22.13.0 || ^24.0.0 || >=26.0.0` and npm (D-14). The file `.nv
    npm run dev
    ```
 
-4. In a second terminal, register a user. The field `ulid` is optional. Without it, the Worker makes a new ULID (D-34).
+4. In a second terminal, register a user. The Worker makes the ULID of the new user (D-34).
 
    ```sh
    curl -i -X POST http://localhost:5173/api/users \
      -H 'content-type: application/json' \
-     -d '{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"a@example.com"}'
+     -d '{"email":"a@example.com"}'
    ```
 
-   The response gets status 201 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456"}`.
+   The response gets status 201 and a body with the ULID of the new user, for example `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456"}`. In the next steps, replace `01KBY8Z3J5R7T9VWXYZ0123456` with the ULID of your response.
 
 5. Change the email address of the user:
 
@@ -66,7 +66,15 @@ You need Node.js `^22.13.0 || ^24.0.0 || >=26.0.0` and npm (D-14). The file `.nv
 
    The response gets status 200 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com"}`.
 
-The page `http://localhost:5173/` describes the API (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, after step 5, if you do step 4 again, the response gets status 409, because the email address is different (D-36).
+7. In a browser, open the web page of the user:
+
+   ```text
+   http://localhost:5173/users/01KBY8Z3J5R7T9VWXYZ0123456
+   ```
+
+   The page shows the email address of the user (D-45).
+
+The page `http://localhost:5173/` describes the API (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
 
 ## Scripts
 
@@ -96,36 +104,48 @@ Each library has one job (D-20):
 
 | Library | Job |
 | --- | --- |
-| itty-router | Finds the route for a request under `/api`. |
-| zod | Validates the input of a route. |
+| itty-router | Finds the route for a request: an API route under `/api`, or a web route. |
+| zod | Validates the input of a controller. |
 | Zeg | Dispatches each write as a command and each read as a query. |
 | durable-events | Keeps the events of the aggregates, and delivers new events to the consumers. |
 | durable-migrations | Runs the migrations of each read-model class. |
+
+The HTTP layer has routers, routes, and controllers (D-40, D-47, D-48):
+
+- `src/http/router.js` makes the routers, but it contains no route. The main router sends each request under `/api` to the API router, and each other request to the web router.
+- A file in `public/` comes before the Worker. Thus the web router gets only the paths outside `/api` that match no file in `public/` (D-78).
+- A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
+- A controller validates the input, makes a message, and calls `command()` or `query()` (D-21). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
+- The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
+- An API controller returns JSON. A web controller returns an HTML page from `htmlPage()` of `src/lib/html.js`. It changes each value in the page with `escapeHtml()` (D-48).
+- An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
 
 The flow of a write and a read in the example (D-27):
 
 ```text
 POST /api/users
-  -> itty-router -> route function
+  -> itty-router: router.js -> API router -> registerUserController
   -> zod validates the body
+  -> ulid() makes the ULID of the new user (D-34)
   -> command(new RegisterUser({ userUlid, email }))
   -> Zeg middleware: logDispatch, background, traceDispatch
-  -> RegisterUserHandler: UserAggregateRoot.start(userUlid).register(email).save()
-       (a repeated ULID: D-36)
+  -> RegisterUserHandler: UserAggregateRoot.start(userUlid), then register(email), then save()
        -> EventStore (Durable Object of durable-events) stores UserRegistered
        -> the consumers run in the same request:
-            10-UsersProjection      -> UsersReadModel (Durable Object with durable-migrations)
-            50-WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
+            projections/UsersProjection   -> UsersReadModel (Durable Object with durable-migrations)
+            reactors/WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
   -> 201 { "ulid": "..." }
 
 GET /api/users/:ulid
-  -> itty-router -> route function
+  -> itty-router: router.js -> API router -> getUserController
   -> pathUlid(): the isUlid() check of the path ULID (D-35)
   -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
   -> 200 { "ulid": "...", "email": "..." }
 ```
 
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
+
+The projections are in `src/consumers/projections/`, and the reactors are in `src/consumers/reactors/`. durable-events sorts the paths of the consumers by character code. Thus each projection runs before each reactor (D-124). In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The file names have no numbers (D-50, D-124).
 
 The Worker has these Durable Object classes (D-61):
 
@@ -146,21 +166,26 @@ The docs of the libraries:
 
 ## Folder layout
 
-The folders are flat by kind (D-120):
+The folders are by kind. `src/http/` and `src/consumers/` have one subfolder for each kind (D-120):
 
 ```text
 public/               static assets
 src/
   index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
-  http/               the router, the routes, and the problem responses
+  http/
+    router.js         the routers, the problem responses, and the error pages
+    routes/           api.js and web.js: the lists of the routes
+    controllers/      api/ and web/: the controllers of each aggregate type
   commands/           Zeg pairs only: X.js and XHandler.js
   queries/            Zeg pairs only
   aggregates/         XAggregateRoot.js
   events/             one class in each file, class name = file name
-  consumers/          NN-Name.js: projections and reactors
+  consumers/
+    projections/      the consumers that write a read model
+    reactors/         the consumers that dispatch a follow-up command
   read-models/        X.js and X.migrations.js for each read-model class
   middleware/         Zeg middleware functions
-  lib/                helpers, route helpers, and shared zod schemas
+  lib/                helpers, route helpers, HTML helpers, and shared zod schemas
 test/                 the same folders as src/
 docs/decisions.md     the decisions of the kit
 ```
@@ -169,23 +194,27 @@ The configuration files are at the top level: `package.json`, `wrangler.jsonc`, 
 
 ## API
 
-The API is under `/api`. The bodies of the requests and of the responses are JSON. The example has these routes (D-45):
+The API is under `/api`. The bodies of the requests and of the responses of the API are JSON. A web route has a path outside `/api`, and it returns an HTML page (D-40). The example has these routes (D-45):
 
 | Route | Input | Message | Success |
 | --- | --- | --- | --- |
-| `POST /api/users` | body `{ email, ulid? }` | `RegisterUser` | 201 `{ ulid }` |
+| `POST /api/users` | body `{ email }` | `RegisterUser` | 201 `{ ulid }` |
 | `PUT /api/users/:ulid/email` | path `ulid`, body `{ email }` | `ChangeUserEmail` | 204 |
 | `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email }` |
 | `GET /api/users` | query `limit`, `after` | `ListUsers` | 200 `{ users, next }` |
+| `GET /users/:ulid` | path `ulid` | `GetUser` | 200, an HTML page with the email address |
 
-- `POST /api/users`: if the body has no `ulid`, the Worker makes a new ULID (D-34). A repeated request with the same ULID and the same email address gets status 201 again. A request with the same ULID and a different email address gets status 409 with the code `DOMAIN_RULE` (D-36).
+- `POST /api/users`: the Worker makes the ULID of the new user, and the response contains it (D-34). The Worker ignores a field `ulid` in the body. A repeated request makes a second user with a new ULID (D-36). After a response with status 202, the event store contains the user. Thus do not send the request again (D-36, D-44).
 - `GET /api/users`: the users come in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last user of the earlier page. `next` is the ULID of the last user, or `null` on the last page (D-46).
+- `GET /users/:ulid`: the web page of the user, with the email address. Each error of this route gets an error page with the status, not a problem response (D-42). A web route cannot use the path of a file in `public/`, for example `/` (D-45, D-78).
 - A ULID in the path that is not valid gets status 404 (D-35).
 - If a consumer fails after a write, the response gets status 202 (D-44). The response of `POST` has the normal body. The response of `PUT` has no body (D-49).
 
 #### Problem responses
 
-Each response for an error is a problem response: the form of RFC 9457, with the content type `application/problem+json` (D-42). The members:
+Each response for an error of an API route is a problem response: the form of RFC 9457, with the content type `application/problem+json` (D-42). Each response for an error of a web route is an error page (D-42). An error page is a small HTML page with the status, the HTTP status text, and the `detail` of the error.
+
+The members of a problem response:
 
 | Member | Value |
 | --- | --- |
@@ -211,7 +240,7 @@ For example, the response for a body with an email address that is not valid:
 
 #### Status of each error
 
-The codes in capital letters in the first column are the codes of durable-events errors (D-43):
+The API router and the web router use the same table. A problem response gets the status and the `code`. An error page gets the same status (D-43). The codes in capital letters in the first column are the codes of durable-events errors (D-43):
 
 | Error                                                      | Status | `code`              |
 | ---------------------------------------------------------- | ------ | ------------------- |
@@ -223,9 +252,9 @@ The codes in capital letters in the first column are the codes of durable-events
 | `PAYLOAD_TOO_LARGE`                                        | 413    | `PAYLOAD_TOO_LARGE` |
 | Each other error, also `ZegError`                          | 500    | `INTERNAL`          |
 
-- In the create flow, the handler changes `AGGREGATE_TYPE_MISMATCH` into a `DomainRuleError`. Thus the response gets status 409 (D-36).
 - For status 500, the route writes the full error to the log (D-72).
-- A request that no route handles gets a 404 problem response. This applies to unknown paths under `/api`, and to the paths outside `/api` that match no file in `public/` (D-40, D-78).
+- An unknown path under `/api` gets a 404 problem response (D-40).
+- A path outside `/api` that matches no file in `public/` and no web route gets a 404 error page (D-40, D-78).
 
 ## Deploy
 
@@ -316,7 +345,7 @@ An admin call is a call of one of these durable-events functions: `stats()`, `li
 - Each admin call is async, and it returns a promise of the result.
 - Each admin call has the options `store` and `binding`. `store` selects another event store instance. `binding` selects another Durable Object binding. By default, the call uses the values of `setupDurableEvents()`.
 - An admin call runs only in the Worker, because it uses the binding `EVENT_STORE`.
-- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to a route that only an admin can use.
+- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use.
 - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
 
 The import paths in the recipes are relative to `src/`, as in the Worker entry `src/index.js`.
@@ -403,7 +432,7 @@ Signature: `replay({ consumers, store, binding, after = 0, limit = Infinity } = 
 
 ```js
 import { replay } from 'durable-events';
-import UsersProjection from './consumers/10-UsersProjection.js';
+import UsersProjection from './consumers/projections/UsersProjection.js';
 
 const { lastSequence, events, done } = await replay({
   consumers: [UsersProjection],
@@ -414,7 +443,7 @@ const { lastSequence, events, done } = await replay({
 
 - `lastSequence` is the last sequence number that `replay()` examined. `events` is the number of events that the consumers got.
 - If `done` is `false`, call `replay()` again with `after: lastSequence`. One request has limited time. Thus give a `limit`. Continue in the next request.
-- Without `consumers`, `replay()` runs all consumers that do not have `static replay = false`. Each reactor has `static replay = false`, for example `50-WelcomeEmailReactor`. Thus a replay does not send the welcome emails again (D-57).
+- Without `consumers`, `replay()` runs all consumers that do not have `static replay = false`. Each reactor has `static replay = false`, for example `WelcomeEmailReactor`. Thus a replay does not send the welcome emails again (D-57).
 - If a consumer fails, `replay()` throws a `ConsumerError`. Repair the cause. Then call `replay()` with `after: error.resumeAfter`.
 - The live deliveries continue during a replay. Before you call `replay()` for an empty read model, read the section "Replay and live deliveries" of the [durable-events README](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#replay-and-live-deliveries).
 - `replay()` cannot fill a new column in a row that has a higher version than the event. The version guard refuses the older event (D-56). If old events must fill a new column, a coding agent tells you this limit and asks you what to do (D-91).

@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { testEvent, ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import UsersProjection from '../../src/consumers/10-UsersProjection.js';
-import UserEmailChanged from '../../src/events/UserEmailChanged.js';
-import UserRegistered from '../../src/events/UserRegistered.js';
+import UsersProjection from '../../../src/consumers/projections/UsersProjection.js';
+import UserEmailChanged from '../../../src/events/UserEmailChanged.js';
+import UserRegistered from '../../../src/events/UserRegistered.js';
 
-describe('10-UsersProjection', () => {
+describe('UsersProjection', () => {
   it('keeps the newer email address if an older event comes again', async () => {
     const projection = new UsersProjection();
     const aggregateUlid = ulid();
