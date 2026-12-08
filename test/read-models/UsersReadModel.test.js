@@ -2,10 +2,13 @@ import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import { migrations } from '../../src/read-models/UsersReadModel.migrations.js';
 
 // Each test uses a new instance. Thus each test starts with an empty database.
 const newReadModel = () => env.USERS_READ_MODEL.getByName(ulid());
+
+// The names of all migrations in the constructor of UsersReadModel, in their order. A test cannot
+// import the migrations of the constructor. When you add a migration, add its name at the end.
+const migrationNames = ['create_users'];
 
 describe('UsersReadModel', () => {
   it('runs all migrations in a new instance', async () => {
@@ -15,11 +18,11 @@ describe('UsersReadModel', () => {
       tables: state.storage.sql
         .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'")
         .toArray(),
-      applied: state.storage.sql.exec('SELECT COUNT(*) AS count FROM _migrations').one().count,
+      applied: state.storage.sql.exec('SELECT name FROM _migrations ORDER BY version').toArray(),
     }));
 
     expect(tables).toEqual([{ name: 'users' }]);
-    expect(applied).toBe(Object.keys(migrations).length);
+    expect(applied.map((row) => row.name)).toEqual(migrationNames);
   });
 
   it('returns null for an unknown user', async () => {
@@ -30,8 +33,8 @@ describe('UsersReadModel', () => {
     const stub = newReadModel();
     const userUlid = ulid();
 
-    await stub.putUser({ ulid: userUlid, email: 'b@example.com', version: 2 });
-    await stub.putUser({ ulid: userUlid, email: 'a@example.com', version: 1 });
+    await stub.addUser({ ulid: userUlid, email: 'b@example.com', version: 2 });
+    await stub.addUser({ ulid: userUlid, email: 'a@example.com', version: 1 });
 
     expect(await stub.getUser(userUlid)).toEqual({ ulid: userUlid, email: 'b@example.com' });
   });
@@ -40,7 +43,7 @@ describe('UsersReadModel', () => {
     const stub = newReadModel();
     const ulids = [ulid(), ulid(), ulid()].sort();
     for (const userUlid of ulids) {
-      await stub.putUser({ ulid: userUlid, email: `${userUlid}@example.com`, version: 1 });
+      await stub.addUser({ ulid: userUlid, email: `${userUlid}@example.com`, version: 1 });
     }
 
     const first = await stub.listUsers({ limit: 2 });

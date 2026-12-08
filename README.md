@@ -117,8 +117,10 @@ The HTTP layer has routers, routes, and controllers (D-40, D-47, D-48):
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
 - A controller validates the input, makes a message, and calls `command()` or `query()` (D-21). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
-- An API controller returns JSON. A web controller returns an HTML page from `htmlPage()` of `src/lib/html.js`. It changes each value in the page with `escapeHtml()` (D-48).
-- An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
+- An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
+- `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options` (D-128).
+- A controller catches no error. The function in the option `catch` of the API router and of the web router changes each error into a response (D-40). An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
+- A `ConsumerError` is the exception. For this error, the function in the option `catch` of the router returns a response with status 202 (D-44). This response is not a problem response and not an error page.
 
 The flow of a write and a read in the example (D-27):
 
@@ -138,7 +140,6 @@ POST /api/users
 
 GET /api/users/:ulid
   -> itty-router: router.js -> API router -> getUserController
-  -> pathUlid(): the isUlid() check of the path ULID (D-35)
   -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
   -> 200 { "ulid": "...", "email": "..." }
 ```
@@ -183,14 +184,22 @@ src/
   consumers/
     projections/      the consumers that write a read model
     reactors/         the consumers that dispatch a follow-up command
-  read-models/        X.js and X.migrations.js for each read-model class
+  read-models/        X.js for each read-model class
   middleware/         Zeg middleware functions
-  lib/                helpers, route helpers, HTML helpers, and shared zod schemas
+  lib/                html.js: the HTML helpers
 test/                 the same folders as src/
 docs/decisions.md     the decisions of the kit
 ```
 
 The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
+
+The field `imports` of `package.json` gives the import aliases, and it is their only configuration (D-127). An import alias is a name that starts with `#` for a folder of `src/`. For example, the import `#lib/html.js` gets the file `src/lib/html.js`. The rules for the imports:
+
+- An import of a file from another folder uses the import alias, in the source files and in the test files.
+- A relative import with `./` is only for a file in the same folder.
+- ESLint forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84).
+- The patterns of `import.meta.glob` stay relative (D-123).
+- The field `imports` has one entry for each folder of `src/`. If you add a folder to `src/`, add its entry to this field.
 
 ## API
 
@@ -207,12 +216,18 @@ The API is under `/api`. The bodies of the requests and of the responses of the 
 - `POST /api/users`: the Worker makes the ULID of the new user, and the response contains it (D-34). The Worker ignores a field `ulid` in the body. A repeated request makes a second user with a new ULID (D-36). After a response with status 202, the event store contains the user. Thus do not send the request again (D-36, D-44).
 - `GET /api/users`: the users come in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last user of the earlier page. `next` is the ULID of the last user, or `null` on the last page (D-46).
 - `GET /users/:ulid`: the web page of the user, with the email address. Each error of this route gets an error page with the status, not a problem response (D-42). A web route cannot use the path of a file in `public/`, for example `/` (D-45, D-78).
-- A ULID in the path that is not valid gets status 404 (D-35).
-- If a consumer fails after a write, the response gets status 202 (D-44). The response of `POST` has the normal body. The response of `PUT` has no body (D-49).
+- A ULID in the path that is not valid gets status 404 (D-35). If the body of the same request is not valid, the response gets status 400, not status 404. The reason: the controller validates the body before the handler loads the aggregate.
+- If a consumer fails after a write, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response.
+- Status 202 has two meanings, and the response does not show the difference (D-44). Thus the rule depends on the route:
+  - If the route stores events, the event store contains the events. Do not send the request again. Examples are the routes `POST /api/users` and `PUT /api/users/:ulid/email`.
+  - If the route erases data with `forget()`, send the request again. Nothing repeats `forget()` (D-73).
+- Each HTML page and each error page of the Worker has two headers (D-128): `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. Thus put CSS and scripts in files in `public/`. To permit more sources, change the constant of the headers in `src/lib/html.js`. The JSON responses and the static assets, for example `public/index.html`, do not get these two headers (D-78).
 
 #### Problem responses
 
 Each response for an error of an API route is a problem response: the form of RFC 9457, with the content type `application/problem+json` (D-42). Each response for an error of a web route is an error page (D-42). An error page is a small HTML page with the status, the HTTP status text, and the `detail` of the error.
+
+A `ConsumerError` is the exception (D-44). Its response gets status 202, and it is not a problem response and not an error page. The API router returns JSON with the body `{ ulid }`. The web router returns an HTML page with the title `202 Accepted` and the text `The change is stored. A later step failed.` This page does not show the ULID of the aggregate.
 
 The members of a problem response:
 
@@ -222,7 +237,7 @@ The members of a problem response:
 | `title` | The HTTP status text. |
 | `status` | The HTTP status. |
 | `detail` | A text about the error. For status 500, `detail` does not contain the message of the error (D-43). |
-| `code` | The code of the error. The next table gives each code. |
+| `code` | A code for the cause of the error. The third column of the next table gives each value. |
 | `errors` | Only for the code `VALIDATION`: the zod issues, each with `path`, `code`, and `message`. |
 
 For example, the response for a body with an email address that is not valid:
@@ -240,19 +255,26 @@ For example, the response for a body with an email address that is not valid:
 
 #### Status of each error
 
-The API router and the web router use the same table. A problem response gets the status and the `code`. An error page gets the same status (D-43). The codes in capital letters in the first column are the codes of durable-events errors (D-43):
+The API router and the web router use the same table. A problem response gets the status and the `code`. An error page gets the same status (D-43):
 
-| Error                                                      | Status | `code`              |
-| ---------------------------------------------------------- | ------ | ------------------- |
-| `ZodError`, or a body that is not JSON                     | 400    | `VALIDATION`        |
-| `NotFoundError`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`         |
-| `DomainRuleError`                                          | 409    | `DOMAIN_RULE`       |
-| `ConcurrencyError`                                         | 409    | `CONCURRENCY`       |
-| `AGGREGATE_FORGOTTEN`                                      | 410    | `GONE`              |
-| `PAYLOAD_TOO_LARGE`                                        | 413    | `PAYLOAD_TOO_LARGE` |
-| Each other error, also `ZegError`                          | 500    | `INTERNAL`          |
+| Error                                                  | Status | `code`                  |
+| ------------------------------------------------------ | ------ | ----------------------- |
+| `ConsumerError`                                        | 202    | No member `code` (D-44) |
+| `ZodError`, or a body that is not JSON                 | 400    | `VALIDATION`            |
+| `NOT_FOUND`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`             |
+| `DOMAIN_RULE`                                          | 409    | `DOMAIN_RULE`           |
+| `ConcurrencyError`                                     | 409    | `CONCURRENCY`           |
+| `AGGREGATE_FORGOTTEN`                                  | 410    | `GONE`                  |
+| `PAYLOAD_TOO_LARGE`                                    | 413    | `PAYLOAD_TOO_LARGE`     |
+| Each other error, also `ZegError`                      | 500    | `INTERNAL`              |
 
-- For status 500, the route writes the full error to the log (D-72).
+- In the first column, each name in capital letters is an error code: the value of the property `code` of the error (D-43).
+- `NOT_FOUND` and `DOMAIN_RULE` are the two error codes of the kit, on a plain Error (D-41). An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. For these two error codes, `detail` is the text of the error. Thus give them only to an error with a text that an end user can read.
+- `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
+- The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND` (D-43).
+- The response for a `ConsumerError` is not a problem response and not an error page (D-44). The section [Problem responses](#problem-responses) gives its body.
+- For status 500, the router writes one log line with the fields `name`, `message`, `code`, `stack`, and `cause` of the error (D-72).
+- The expression for these fields throws for a circular `cause`, a BigInt, a thrown Symbol, a thrown function, or a method `toJSON()` that throws (D-72). It also throws if the method `toJSON()` of the thrown value returns `undefined`. Then the kit writes no log line for the error, and the end user gets no response of the kit.
 - An unknown path under `/api` gets a 404 problem response (D-40).
 - A path outside `/api` that matches no file in `public/` and no web route gets a 404 error page (D-40, D-78).
 
@@ -346,9 +368,10 @@ An admin call is a call of one of these durable-events functions: `stats()`, `li
 - Each admin call has the options `store` and `binding`. `store` selects another event store instance. `binding` selects another Durable Object binding. By default, the call uses the values of `setupDurableEvents()`.
 - An admin call runs only in the Worker, because it uses the binding `EVENT_STORE`.
 - The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use.
+- If you put an admin call into a controller, catch the `ConsumerError` in the controller. Then return your own response. The reason: the router gives status 202 to each `ConsumerError` (D-44). `replay()` and the method `redeliver()` of an aggregate class throw a `ConsumerError`.
 - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
 
-The import paths in the recipes are relative to `src/`, as in the Worker entry `src/index.js`.
+A code block of this section that imports a file of `src/` uses the import alias of the file (D-127). Thus the import path does not depend on the folder of your file.
 
 #### stats()
 
@@ -385,7 +408,7 @@ Signature: `redeliver({ store, binding, limit = 100 } = {})`. The result is `{ a
 
 ```js
 import { redeliver } from 'durable-events';
-import UserAggregateRoot from './aggregates/UserAggregateRoot.js';
+import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
 
 const { aggregates, events, errors } = await redeliver({ limit: 50 });
 
@@ -406,7 +429,7 @@ The library keeps no record of a skipped event. Thus, before you call `skip()`, 
 
 ```js
 import { listBehind, skip } from 'durable-events';
-import UserAggregateRoot from './aggregates/UserAggregateRoot.js';
+import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
 
 // The first stopped delivery.
 const { rows } = await listBehind({ limit: 50 });
@@ -432,7 +455,7 @@ Signature: `replay({ consumers, store, binding, after = 0, limit = Infinity } = 
 
 ```js
 import { replay } from 'durable-events';
-import UsersProjection from './consumers/projections/UsersProjection.js';
+import UsersProjection from '#consumers/projections/UsersProjection.js';
 
 const { lastSequence, events, done } = await replay({
   consumers: [UsersProjection],

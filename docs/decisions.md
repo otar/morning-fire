@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in sixteen rounds of questions from 2026-12-05 to 2026-12-07. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders.
+The owner made the decisions in seventeen rounds of questions from 2026-12-05 to 2026-12-08. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -37,14 +37,16 @@ To change a decision, change this file first. Then change the documents and the 
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62). An event store instance is an instance of `EventStore` (D-55).
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row.
 - **Migration:** a SQL change of the database of a read-model class. durable-migrations runs it. This is not the Wrangler field `migrations` (D-61).
-- **Object key:** a key of a JavaScript object, for example the name of a migration in `migrations` (D-64). This is not the Zeg term "key".
+- **Object key:** a key of a JavaScript object, for example the name of a migration in the object literal of the migrations (D-64). This is not the Zeg term "key".
 - **Route:** an HTTP method and a path, and the controller that itty-router calls for them (D-47).
 - **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
 - **Web route:** a route with a path outside `/api`. Its controller returns an HTML page (D-40).
 - **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
 - **Problem response:** a response in the form of RFC 9457, with the content type `application/problem+json` (D-42).
-- **Error page:** a small HTML page with the status of an error. The web router returns it (D-42).
-- **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). A route helper is a helper for the controllers (D-48). The shared zod schemas are also in `src/lib/`.
+- **Error page:** a small HTML page with the status of an error. The web router returns it (D-42). After a `ConsumerError`, the web router returns a page of the same form with status 202 (D-44).
+- **Error code:** the value of the property `code` of an error, for example `NOT_FOUND` or `INVALID_ULID`. The error codes of the kit are `NOT_FOUND` and `DOMAIN_RULE` (D-41). The member `code` of a problem response is a different value (D-43).
+- **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). The kit has only the HTML helpers, in `src/lib/html.js` (D-128).
+- **Import alias:** a name that starts with `#` for a folder of `src/`, for example `#events` in `#events/UserRegistered.js`. The field `imports` of `package.json` defines the import aliases (D-127).
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
 - **Recipe:** a section of `README.md` or `AGENTS.md` that gives the steps or the code for one task. This is not the Zeg term "recipe".
@@ -67,7 +69,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` (D-111). A rule for people is in `README.md` (D-110).
 
-- **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. **(detail)** The kit also has no authentication of end users, no CORS, no rate limits, and no security headers. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114).
+- **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
 - **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
 - **D-07** **(detail)** The license is MIT, the same as the three libraries.
 
@@ -155,7 +157,6 @@ To change a decision, change this file first. Then change the documents and the 
 
   GET /api/users/:ulid
     -> itty-router: router.js -> API router -> getUserController
-    -> pathUlid(): the isUlid() check of the path ULID (D-35)
     -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
     -> 200 { "ulid": "...", "email": "..." }
   ```
@@ -165,48 +166,80 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Validation and messages
 
-- **D-30** zod validates input only in the controllers. Messages have no schema. Each controller writes its `z.object()` inline, in the controller function. **(detail)** Each controller has its own zod schema for the request body and for the query string. A controller schema can use shared parts from `src/lib/`, for example a schema for an email address (D-121). A controller makes sure with `isUlid()`, not with zod, that a ULID in a path parameter is valid (D-35).
+- **D-30** zod validates input only in the controllers. Messages have no schema. Each controller writes its `z.object()` inline, in the controller function. The schema uses the zod functions directly, for example `z.email()` and `z.ulid().uppercase()` (D-35). The kit has no shared zod schemas. **(detail)** Each controller has its own zod schema for the request body and for the query string. zod does not validate a ULID in a path, and the controller does not examine it (D-35).
 - **D-31** Commands that a reactor dispatches get no validation. **(detail)** The reactor makes the message from the data of an event. The aggregate recorded this data from validated input.
 - **D-32** The kit uses the classic `zod` API in all files. It does not use `zod/mini`. **(detail)** The reason: `zod/mini` throws `$ZodError`, and `$ZodError` is not `instanceof ZodError` from `zod` (fact 9). Thus one API keeps one error class. The classic API is 19 KB larger after gzip (fact 10).
 - **D-33** **(detail)** A message class is a named class with one constructor parameter: an object with named fields. The constructor copies each field to the message. For example: `new RegisterUser({ userUlid, email })`. The reason: a new field does not change the order of other parameters. Zeg rejects a plain object as a message (fact 5). Thus the controller always uses `new`.
 - **D-34** A create controller makes the ULID of the new aggregate with `ulid()` of durable-events. The request body has no ULID. The controller puts the ULID into the message, and it returns the ULID in the response with status 201. **(detail)** The zod schema of the body has no field `ulid`. zod removes each unknown field. Thus a field `ulid` in the body changes nothing.
-- **D-35** A path contains only ULIDs. Each other value of a request is in the query string or in the body, and a zod schema validates it (D-30). The reason: itty-router does not decode the values of a path, and `decodeURIComponent()` throws a `URIError` for a bad percent code. **(detail)** A controller makes sure with `isUlid()` that a ULID in a path parameter is valid. If the ULID is not valid, the controller throws a `NotFoundError`, and the response gets status 404, as in the durable-events README. If a ULID in a body or in a query string is not valid, the response gets status 400. This is an error of the input.
+- **D-35** A path contains only ULIDs. Each other value of a request is in the query string or in the body, and a zod schema validates it (D-30). The reason: itty-router does not decode the values of a path, and `decodeURIComponent()` throws a `URIError` for a bad percent code.
+
+  A controller does not examine a ULID in a path. It puts `request.params.ulid` into the message. A path value that is not a ULID gets status 404:
+  - On a write, the handler loads the aggregate. `load()` of durable-events throws an error with the code `INVALID_ULID` (D-43).
+  - On a read, the read model has no row for the value. Thus the query handler throws an Error with the code `NOT_FOUND` (D-41).
+
+  A different rule applies if the handler of a route does not load the aggregate of the path ULID and does not read its row. The controller of such a route calls `isUlid()` of durable-events. If the value is not a ULID, the controller throws an Error with the code `NOT_FOUND`, and the response gets status 404. The kit has no such route, and it has no helper file for this check.
+
+  A zod schema validates a ULID in a body or in a query string with `z.ulid().uppercase()`. If the ULID is not valid, the response gets status 400. This is an error of the input. `.uppercase()` is always necessary, because `z.ulid()` also accepts small letters (fact 31).
+
+  **(detail)** The durable-events README says: use `isUlid()` before `load()`. The kit does not use this pattern, because `load()` does the same check, and the response gets the same status (D-43). The results of this decision:
+  - For a read request with a path value that is not a ULID, the `detail` of the 404 response is the text of the handler. An example is `The user does not exist.`
+  - A request with a path value that is not a ULID dispatches the message. Thus `logDispatch` writes one log line for it (D-72). A `GET` request of this type also calls one RPC method of the read-model class.
+  - zod validates the body before the handler loads the aggregate. A write request can have a body that is not valid and a path value that is not a ULID. Thus such a request gets status 400, not status 404.
+
+  `isUlid()` accepts only capital letters. A read model compares the bytes of the ULIDs. Thus a ULID with small letters in a query string is not valid. A ULID that is not valid gets the issue code `invalid_format`. One value can get two issues: `Invalid ULID` and `Invalid uppercase` (fact 31). No tool finds a ULID field without `.uppercase()`. A rule in `AGENTS.md` and one route test of the kit are the protection (D-86).
+
 - **D-36** The kit has no protection against a repeated create request. The controller makes a new ULID for each request (D-34). Thus a repeated request makes a second aggregate. `RegisterUserHandler` only calls `start()`, `register()`, and `save()`. **(detail)** After a response with status 202, the event store contains the user (D-44). Thus the end user does not send the request again. A project that must accept a repeated create request can use the pattern of the durable-events README, section "A create request that comes again".
 
-- **D-37** **(detail)** If the body of a request is not JSON, `readBody()` throws a `ZodError` with one issue: `{ path: [], code: 'custom', message: 'The body is not JSON.' }`. Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43).
+- **D-37** A controller validates the body with `z.object({ ... }).parse(await request.json().catch(() => null))`. `describeError()` has no branch for `SyntaxError`. **(detail)** If the body of a request is not JSON, `request.json()` rejects, and `.catch(() => null)` gives `null` to zod. Then zod throws a `ZodError` with one issue: `{ path: [], code: 'invalid_type', message: 'Invalid input: expected object, received null' }` (fact 31). Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43). Without `.catch(() => null)`, a body that is not JSON gets status 500. Only a route test with a body that is not JSON finds this mistake (D-86). The text of the issue comes from zod 4.6.7. Thus such a test does not compare the message of the issue.
 - **D-38** An event with no fields has no constructor, for example `export default class UserDeactivated {}`. **(detail)** An event class with fields has one constructor parameter: an object with named fields, the same form as a message class (D-33). For example: `new UserRegistered({ email })`.
 - **D-39** **(detail)** A message class and a handler class are each the default export of their file. A JSDoc `@param` of the constructor gives the type of each field of a message. The parameter `message` of `handle(message)` has the JSDoc type of its message class. Thus the type check finds a wrong field (D-80).
 
 ## HTTP
 
-- **D-40** The kit uses itty-router 5. `src/http/router.js` contains the configuration of the routers, but no route. Each routes file exports a function that gets a router and adds its routes: `apiRoutes(router)` in `src/http/routes/api.js`, and `webRoutes(router)` in `src/http/routes/web.js`. The API routes have the base path `/api`. The web routes have each other path. The main router sends each request under `/api` to the API router, and each other request to the web router. A request outside `/api` that matches no asset and no web route gets an error page with status 404 (D-42, D-78).
+- **D-40** The kit uses itty-router 5. `src/http/router.js` contains the configuration of the routers, but no route. Each routes file exports a function that gets a router and adds its routes: `apiRoutes(router)` in `src/http/routes/api.js`, and `webRoutes(router)` in `src/http/routes/web.js`. The API routes have the base path `/api`. The web routes have each other path. The main router sends each request under `/api` to the API router, and each other request to the web router. A request outside `/api` that matches no asset and no web route gets an error page with status 404 (D-42, D-78). A controller catches no error. The function in the option `catch` of the API router and of the web router changes each error into a response. For a `ConsumerError`, this function returns a response with status 202 (D-44).
 
   **(detail)** The kit uses the export `Router`. `src/http/router.js` makes three routers:
-  - The API router has the base path `/api`. The function in its option `catch` changes each error into a problem response (D-42). The function in its option `finally` returns a 404 problem response if no API route returns a response.
-  - The web router has no base path. The function in its option `catch` changes each error into an error page (D-42). The function in its option `finally` returns a 404 error page if no web route returns a response. This applies to the paths outside `/api` that match no asset (D-78).
+  - The API router has the base path `/api`. The function in its option `catch` is `toProblem()`. It changes each error into a problem response (D-42). A `ConsumerError` is the exception: `toProblem()` returns JSON with status 202 (D-44). The function in its option `finally` returns a 404 problem response if no API route returns a response.
+  - The web router has no base path. The function in its option `catch` is `toErrorPage()`. It changes each error into an error page (D-42). A `ConsumerError` is the exception: `toErrorPage()` returns an HTML page with status 202 (D-44). The function in its option `finally` returns a 404 error page if no web route returns a response. This applies to the paths outside `/api` that match no asset (D-78).
   - The main router uses the pattern `/api/*` for the API router, and the pattern `*` for the web router. The Worker entry gives each request to the main router.
 
   The reason for the functions in the option `finally`: `Router` has no default 404 (fact 21).
 
-- **D-41** **(detail)** The kit has two error classes for the domain, in `src/lib/errors.js`:
-  - `NotFoundError`: a query or a command does not find its aggregate or its row. A controller also throws it for a path ULID that is not valid (D-35).
-  - `DomainRuleError`: an aggregate method or a command handler refuses the command, because a rule of the domain does not permit it.
-- **D-42** Each response for an error of an API route is a problem response (RFC 9457, `application/problem+json`). Each response for an error of a web route is an error page: a small HTML page with the status. **(detail)** The members of a problem response are `type` (always `about:blank`), `title` (the HTTP status text), `status`, `detail`, and the extension member `code`. For a validation error, the extension member `errors` contains the zod issues (`path`, `code`, `message`). An error page contains the status, the HTTP status text, and the `detail` of the error.
-- **D-43** `toProblem()`, `notFound()`, and `problem()` are in `src/http/router.js`. The kit has no file `src/http/problem.js`. One shared function, `describeError()`, gives the status of each error for the problem response and for the error page. **(detail)** The status of each error:
+- **D-41** The kit has two error codes: `NOT_FOUND` and `DOMAIN_RULE`. The error code is the property `code` of a plain Error: `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. The kit has no file `src/lib/errors.js`.
+  - `NOT_FOUND`: a query or a command does not find its aggregate or its row. The response gets status 404.
+  - `DOMAIN_RULE`: an aggregate method or a command handler refuses the command, because a rule of the domain does not permit it. The response gets status 409.
 
-  | Error                                                      | Status | `code`              |
-  | ---------------------------------------------------------- | ------ | ------------------- |
-  | `ZodError`, or a body that is not JSON                     | 400    | `VALIDATION`        |
-  | `NotFoundError`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`         |
-  | `DomainRuleError`                                          | 409    | `DOMAIN_RULE`       |
-  | `ConcurrencyError`                                         | 409    | `CONCURRENCY`       |
-  | `AGGREGATE_FORGOTTEN`                                      | 410    | `GONE`              |
-  | `PAYLOAD_TOO_LARGE`                                        | 413    | `PAYLOAD_TOO_LARGE` |
-  | Each other error, also `ZegError`                          | 500    | `INTERNAL`          |
+  The member `detail` of the response is the text of the error (D-43).
 
-  The API router and the web router use the same table. `describeError()` gives the status, the `code`, and the `detail` of each error. `toProblem()` makes the problem response from these values, and `toErrorPage()` makes the error page. For status 500, `detail` does not contain the text of the error. The function writes the full error to the log (D-72).
+  **(detail)** `describeError()` reads only the property `code` of such an error. Thus an Error from each source with one of these two error codes gets status 404 or 409. The response shows the text of this Error in `detail`. No library of the kit uses these two error codes. `describeError()` has no guard for an error from another source. Thus this rule applies. Give these error codes only to an error with a text that an end user can read. ESLint and `tsc` do not find a wrong code, for example `NOT_FUOND`. An error with a wrong code gets status 500. Only a test finds it (D-86).
 
-- **D-44** **(detail)** After a `ConsumerError` from a command, the event store contains the events. Thus the controller does not return a problem response. The response gets status 202 and the normal body. The controller writes `error.toJSON()` to the log (D-72). The controller does not run the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17).
+- **D-42** Each response for an error of an API route is a problem response (RFC 9457, `application/problem+json`). Each response for an error of a web route is an error page: a small HTML page with the status. A `ConsumerError` is the exception. Its response has status 202, and it is not a problem response and not an error page (D-44). **(detail)** The members of a problem response are `type` (always `about:blank`), `title` (the HTTP status text), `status`, `detail`, and the extension member `code`. For a validation error, the extension member `errors` contains the zod issues (`path`, `code`, `message`). An error page contains the status, the HTTP status text, and the `detail` of the error. Each error page has the two headers of `htmlPage()` (D-128). After a `ConsumerError`, the page of the web router has the same form as an error page. Its title is `202 Accepted`, and its text is `The change is stored. A later step failed.` The page does not show the ULID of the aggregate. `TITLES` in `src/http/router.js` has the entry `202: 'Accepted'` for this page.
+- **D-43** `toProblem()`, `notFound()`, and `problem()` are in `src/http/router.js`. The kit has no file `src/http/problem.js`. One shared function, `describeError()`, gives the status of each error for the problem response and for the error page. `toProblem()` and `toErrorPage()` handle a `ConsumerError` before `describeError()`, and its response gets status 202 (D-44). **(detail)** The status of each error:
+
+  | Error                                                  | Status | `code`                  |
+  | ------------------------------------------------------ | ------ | ----------------------- |
+  | `ConsumerError`                                        | 202    | No member `code` (D-44) |
+  | `ZodError`, or a body that is not JSON                 | 400    | `VALIDATION`            |
+  | `NOT_FOUND`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`             |
+  | `DOMAIN_RULE`                                          | 409    | `DOMAIN_RULE`           |
+  | `ConcurrencyError`                                     | 409    | `CONCURRENCY`           |
+  | `AGGREGATE_FORGOTTEN`                                  | 410    | `GONE`                  |
+  | `PAYLOAD_TOO_LARGE`                                    | 413    | `PAYLOAD_TOO_LARGE`     |
+  | Each other error, also `ZegError`                      | 500    | `INTERNAL`              |
+
+  The API router and the web router use the same table. In the first column, each name in capital letters is an error code: the value of the property `code` of the error. `NOT_FOUND` and `DOMAIN_RULE` are the error codes of the kit, on a plain Error (D-41). `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events. The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND`. The response for a `ConsumerError` is not a problem response. The API router returns the body `{ ulid }` (D-44).
+
+  `describeError()` gives the status, the `code`, and the `detail` of each error of the table, except a `ConsumerError`. `toProblem()` makes the problem response from these values, and `toErrorPage()` makes the error page. For the two error codes of the kit, `detail` is the text of the error (D-41). For each other error, `detail` is a fixed text. Thus for status 500, `detail` does not contain the text of the error. For status 500, `describeError()` writes the fields `name`, `message`, `code`, `stack`, and `cause` of the error to the log (D-72).
+
+- **D-44** A controller calls `command()` and catches no error. After a `ConsumerError`, the function in the option `catch` of the router returns a response with status 202. It also writes `error.toJSON()` to the log (D-72). `toProblem()` returns JSON with the body `{ ulid: error.aggregateUlid }`. `toErrorPage()` returns an HTML page with status 202 (D-42).
+
+  **(detail)** After a `ConsumerError` from `save()`, the event store contains the events. Thus the response is not a problem response, and nothing runs the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17). A `ConsumerError` has the property `aggregateUlid`, also when `forget()` throws it (fact 32). These rules and limits apply:
+  - The body of the 202 response is always `{ ulid }`. If the 201 body of a create route of a project has more fields, the 202 body does not have these fields.
+  - Status 202 has two meanings. After `save()`, the event store contains the events, and the end user must not send the request again (D-36). After `forget()`, the end user must send the request again, because nothing repeats `forget()` (D-73). The router cannot show the difference. Thus the documents give the rule for each route.
+  - The router gives status 202 to each `ConsumerError`, from each source. `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (fact 32). If a controller of a project calls one of them, the controller catches the `ConsumerError` and returns its own response. `README.md` gives this rule for an admin call in a controller. The router gets no second branch for this case.
+  - A controller of a route for end users does not catch a `ConsumerError`.
+  - The kit has no web route for a write. Thus only a test of `toErrorPage()` uses the page with status 202 (D-86).
+
 - **D-45** The example has four API routes: register a user, change the email address, get one user, and list users. It also has one web route: an HTML page with the email address of one user. Each error of the web route gets an error page (D-42). **(detail)** The paths, the input, and the status codes:
 
   | Route | Input | Message | Success |
@@ -224,8 +257,29 @@ To change a decision, change this file first. Then change the documents and the 
   **(detail)** A list query returns the rows in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last row of the earlier page. `next` is the ULID of the last row, or `null` on the last page. The controller validates `limit` and `after`, and it gives the default of `limit` (D-30).
 
 - **D-47** Each controller is in `src/http/controllers/`: the API controllers in `api/`, and the web controllers in `web/`. The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController`. The same rule applies to the API controllers and to the web controllers. The folder shows the kind. **(detail)** `src/http/routes/api.js` contains the list of all API routes, and `src/http/routes/web.js` contains the list of all web routes (D-40). The controllers of one aggregate type and one kind are in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` for the user. If two routes of one list can match the same path, the route with the fixed path comes first in the list. The reason: itty-router calls the first route that matches and returns a response (itty-router `Router.mjs`).
-- **D-48** **(detail)** A controller uses the route helpers of `src/lib/request.js` (D-121). If the path has a ULID, the controller first gets it with `pathUlid()` (D-35). Then `readBody()` validates the body (D-37), and `schema.parse(request.query)` validates the query string (D-30). A controller for a write calls `runCommand()`. This helper applies D-44. A controller for a read calls `query()`. An API controller returns JSON. A web controller returns an HTML page from `htmlPage()` of `src/lib/html.js`. It changes each value in the page with `escapeHtml()`. Then a value cannot add HTML to the page.
-- **D-49** A write route that makes no new aggregate returns status 204 without a body. These are a `PUT` route, a `POST` route for an action, and a `DELETE` route. After a `ConsumerError`, the response of such a route gets status 202 and no body. **(detail)** The reason: the normal response (204) has no body (D-44, D-45).
+- **D-48** The kit has no helpers for the controllers, and no file `src/lib/request.js`. A controller does these steps in this order:
+  1. If the path has a ULID, the controller uses `request.params.ulid`. The controller does not validate this value (D-35).
+  2. If the route has a body, an inline `z.object()` validates it: `z.object({ ... }).parse(await request.json().catch(() => null))` (D-30, D-37). If the route has a query string, an inline `z.object()` validates it with `.parse(request.query)` (D-30).
+  3. The controller makes the message with `new` (D-33).
+  4. For a write, the controller calls `command()`. For a read, the controller calls `query()`. The controller catches no error. The function in the option `catch` of the router changes each error into a response (D-40, D-44).
+  5. The controller returns the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-128).
+
+  **(detail)** A controller writes `request.params.ulid` inline in the message, with no local constant. A write controller returns one fixed status, for example 201 or 204 (D-34, D-49). A controller file can have a local function that is not an export. An example is `ifMatchVersion()` of the recipe "guard against lost updates" (D-112). The tag `html` escapes each value in the page. Thus a value cannot add HTML to the page (D-128).
+
+- **D-49** A write route that makes no new aggregate returns status 204 without a body. These are a `PUT` route, a `POST` route for an action, and a `DELETE` route. After a `ConsumerError`, the response of such a route gets status 202 with the body `{ ulid }`. **(detail)** The reason: the router makes the 202 response of each route from the error (D-44). The controller of such a route always returns status 204 (D-45, D-48).
+- **D-128** The HTML pages of the Worker use the tag `html` of the kit, in `src/lib/html.js`. The kit uses no template engine and no escape library. `htmlPage()` sets two headers on each HTML page and each error page of the Worker: `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. **(detail)** The exports of `src/lib/html.js` are `html`, `raw()`, and `htmlPage()`:
+  - `html` is the tag of a template literal. It changes the characters `&`, `<`, `>`, `"`, and `'` of each value into HTML entities. It does not escape the result of a second `html` template or of `raw()`. It joins the items of an array. It gives no text for the values `null`, `undefined`, and `false`.
+  - `raw()` marks a string as HTML. It is only for HTML that the code makes, never for a value of an end user.
+  - `htmlPage(title, body, status)` returns the response. If `body` is a plain string, `htmlPage()` escapes it. Thus a template without the tag shows its markup as text, and it adds no HTML to the page.
+
+  Some places in a page are not safe with the tag. Thus these rules apply:
+  - A value in an attribute is always inside quotes.
+  - A value of an end user is never in a `script` element, a `style` element, a comment, a tag name, or an attribute name.
+  - `html` is only the tag of a template literal. The code does not call it as a function.
+  - zod validates a URL value. The tag does not examine the scheme of a URL, for example `javascript:`.
+  - CSS and scripts are in files in `public/`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. To permit more sources, a project changes the constant of the headers in `src/lib/html.js`.
+
+  The JSON responses and the static assets do not get these two headers. The kit has no file `public/_headers` (D-78). Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout. Thus a test does not compare markup across two lines. No test in a browser ran. The result of the policy comes from the rules of the header.
 
 ## Aggregates, events, and the event store
 
@@ -246,8 +300,8 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-51** **(detail)** Events are plain classes without zod. durable-events does not run the constructor of a stored event. Thus a check in the constructor does not run when an aggregate loads. The fields of an event have only JSON values, and no field has the name `meta` or `constructor` (durable-events README, section Events).
 - **D-52** An aggregate method returns nothing. The command handler calls the method. Then the handler calls `save()` in a separate statement. **(detail)** The example aggregate `UserAggregateRoot` has these rules:
-  - `register(email)` throws a `DomainRuleError` if the aggregate has a `UserRegistered` event already. The create flow does not get this error, because `start()` returns an aggregate without events.
-  - `changeEmail(email)` throws a `NotFoundError` if the user does not exist. The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
+  - `register(email)` throws an Error with the code `DOMAIN_RULE` if the aggregate has a `UserRegistered` event already (D-41). The create flow does not get this error, because `start()` returns an aggregate without events.
+  - `changeEmail(email)` throws an Error with the code `NOT_FOUND` if the user does not exist (D-41). The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
   - If the email address is the same, `changeEmail()` returns at once and records nothing. Then `save()` stores no event, and the consumers do not run. Thus a repeated `PUT` request gives the same result.
 - **D-53** The example does not make email addresses unique across users. `README.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `README.md` names this pattern.
 - **D-54** The Worker exports the `EventStore` class of durable-events. The kit has no subclass of `EventStore`. **(detail)** The reason: a table or a method of a subclass can break the library (facts 6 and 7).
@@ -265,8 +319,15 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-60** Each read model has its own read-model class. The class is a SQLite Durable Object. The example has one read-model class: `UsersReadModel`.
 - **D-61** `wrangler.jsonc` declares the Durable Object classes with the field `exports`, because the test deploy (D-92) passed with this field (fact 25). The fallback was the field `migrations` with `new_sqlite_classes` (fact 11). **(detail)** The bindings are `EVENT_STORE` for `EventStore` and `USERS_READ_MODEL` for `UsersReadModel`. Each read-model class is a named export of its file. The Worker entry exports each Durable Object class by name, because the field `class_name` of a binding names an export of the Worker (fact 27). D-126 gives the place of these exports in the Worker entry.
 - **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. The Worker gets a new stub for each call, for example `env.USERS_READ_MODEL.getByName('global')`. The reason: a stub keeps the error of a failed start (fact 13).
-- **D-63** The constructor of a read-model class calls `runMigrations(ctx.storage, migrations)`. **(detail)** The call is inside `ctx.blockConcurrencyWhile()`. The constructor does not catch an error from `runMigrations()`. Both rules come from the durable-migrations README.
-- **D-64** The migrations of a read-model class are in one file next to the class, with the name `<Class>.migrations.js`. An example is `src/read-models/UsersReadModel.migrations.js`. **(detail)** The file starts with `// @ts-check` and exports one object literal `migrations`. The class imports it by its name. The object keys are descriptive snake_case names, for example `create_users`. `AGENTS.md` gives all rules of the section Rules of the durable-migrations README.
+- **D-63** The constructor of a read-model class calls `runMigrations()`. The arguments are `ctx.storage` and the object literal of the migrations (D-64). **(detail)** The call is inside `ctx.blockConcurrencyWhile()`. The constructor does not catch an error from `runMigrations()`. Both rules come from the durable-migrations README.
+- **D-64** The migrations of a read-model class are one object literal in the call of `runMigrations()`, in the constructor of the class. An example is the constructor of `UsersReadModel` in `src/read-models/UsersReadModel.js`. The kit has no file `<Class>.migrations.js`. The read-model test has the constant `migrationNames`. The test compares the names in the table `_migrations` with this constant (D-86).
+
+  **(detail)** The object keys are descriptive snake_case names, for example `create_users`. `AGENTS.md` gives all rules of the section Rules of the durable-migrations README. The kit differs from this README in one point. The README keeps the migrations in a file `migrations.js`, and its rule 4 says: "Import the list by its name." The kit has no import of the list. The other parts of rule 4 apply to the object literal: one object literal, no spread syntax, no `Object.assign()`, and no sorted object keys (D-83).
+
+  The class file does not start with `// @ts-check`, because `jsconfig.json` sets `checkJs` to `true` (D-80). Thus `tsc` finds two migrations with the same name (error TS1117). The ESLint rule `no-dupe-keys` also finds them (D-83).
+
+  A test cannot import the migrations of the constructor. Thus the read-model test has the name of each migration in `migrationNames`, in the order of the migrations. This test also finds a changed order. For the test on an instance with the old schema, the recipe "add a migration" adds the constant `deployedMigrations` to the test file. This constant contains a copy of each deployed migration. Then the SQL of a deployed migration is in two places, and the copy can differ from the SQL in the constructor. The test of the names finds a different name, but not a different SQL text.
+
 - **D-65** **(detail)** A read-model class has RPC methods for the projections and RPC methods for the query handlers. Each method returns plain JSON values.
 - **D-66** **(detail)** Each RPC method of a read-model class has a JSDoc `@param` and `@returns`. Thus the callers get the types (D-80). A JSDoc `@type` cast gives the type of the rows of `sql.exec()`.
 
@@ -274,11 +335,31 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-70** The kit uses the three middleware functions of the Zeg example Worker (`examples/basic-worker/` of `otar/zeg`), in this order: `logDispatch`, `background`, `traceDispatch`. The kit changes `logDispatch`: it writes each log line as one JSON object (D-77), and it does not write the full error (D-72). **(detail)** `background` also writes each log line as one JSON object (D-77). The files are in `src/middleware/`, outside the glob folders.
 - **D-71** **(detail)** `background` runs a command with `static background = true` through `waitUntil()`. The caller does not wait, and nothing runs the command again after an error. The example has no background command. `AGENTS.md` says: use a background command only for work whose loss after an error is acceptable. `AGENTS.md` also says: never use a background command in a consumer (D-59).
-- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the route writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). Here, "the route" includes the controller and the route helper `runCommand()`. It also includes `toProblem()` and `toErrorPage()` in the option `catch` of the API router and of the web router. This rule has two exceptions:
+- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the router writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). The functions that write it are `toProblem()` and `toErrorPage()` in the option `catch` of the API router and of the web router. A controller writes no error to the log. This rule has two exceptions:
   - The `background` middleware writes the error of a background command, because no caller gets this error (D-71).
   - In the durable-events pattern "A reactor that makes a new aggregate" (D-59), the consumer writes `error.toJSON()`.
 
-  **(detail)** For a failed dispatch, the field `result` is `'error'`. A separate field `error` contains the field `name` (the name of the error class). If the error has a code, `error` also contains the field `code`. `traceDispatch` makes a span for each dispatch. A span contains data only when a project enables traces (D-77).
+  The kit has no file `src/lib/log.js`. Each place that writes a full error to the log uses this expression: `JSON.parse(JSON.stringify(error ?? null, ['name', 'message', 'code', 'stack', 'cause']))`. The kit has three such places:
+  - the status 500 branch of `describeError()` in `src/http/router.js`
+  - `scheduled()` in `src/index.js`
+  - the `background` middleware in `src/middleware/background.js`.
+
+  The owner accepted the limit of this expression. The kit has no `try`/`catch` for it. The expression throws in these cases (fact 33):
+  - a circular `cause`
+  - a BigInt as the thrown value, or a BigInt in one of the five fields, at each depth of `cause`
+  - a thrown Symbol
+  - a thrown function
+  - a method `toJSON()` that throws, in the thrown value or at each depth of `cause`
+  - a method `toJSON()` of the thrown value that returns `undefined`.
+
+  **(detail)** `JSON.stringify()` of an Error gives `{}`. With the list of the five fields, the log line contains these fields of the error and of each `cause`, with no depth limit (fact 33). If the expression throws, the kit writes no log line for the error:
+  - In the router, the function in the option `catch` throws. Then the end user gets no response of the kit.
+  - In `scheduled()`, the throw stops the loop. Then `scheduled()` does not write the warning of `stats()` (D-79).
+  - In the `background` middleware, the background promise rejects.
+
+  A thrown string gives the string. A thrown plain object without these five fields gives `{}`. For a `ConsumerError`, `scheduled()` writes `error.toJSON()`, not the expression. In the `background` middleware, `JSON.stringify()` uses the method `toJSON()` of a `ConsumerError`. Thus this log line does not contain the stack of the `ConsumerError`. The list of the five fields also applies to the result of `toJSON()`. Thus this log line also does not contain the other fields of `toJSON()`, for example `consumer` and `aggregateUlid`. The field `message` of the error names the consumer.
+
+  For a failed dispatch, the field `result` of the log line of `logDispatch` is `'error'`. A separate field `error` contains the field `name`: the property `name` of the error. If the error has a code, `error` also contains the field `code`. For an Error with an error code of the kit, the field `name` is `Error`. Thus the field `code` identifies this error, for example `NOT_FOUND` (D-41). `traceDispatch` makes a span for each dispatch. A span contains data only when a project enables traces (D-77).
 
 ## Cloudflare configuration
 
@@ -288,7 +369,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
 - **D-78** The Worker serves static assets from `public/`. The API is under `/api`.
 
-  **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40).
+  **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40). A file in `public/` comes before the Worker. Thus a static asset does not get the two headers of `htmlPage()`. The kit has no file `public/_headers` (D-128).
 
 - **D-79** After the recipe "remove the example", step 10 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
 
@@ -297,15 +378,16 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`. Each consumer class extends `EventConsumer`, and it is the default export of its file (durable-events README, section Consumers, and fact 3).
 - **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `npx wrangler types` must run again.
 - **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. **(detail)** The check script also runs ESLint, the format check, the tests, and the build.
-- **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. The rule `sort-keys` is off. The reason: sorted object keys in a `migrations` object change the order of the migrations, and then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg.
-- **D-84** **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
+- **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. Thus ESLint finds two migrations with the same name (D-64). The rule `sort-keys` is off. The reason: sorted object keys in the object literal of the migrations change the order of the migrations. Then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg. Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout (D-128).
+- **D-84** **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The third group of this rule is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). The kit has no second ESLint rule for them. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
 
 ## Tests
 
 - **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`. A project keeps at least one test file. The reason: without a test file, `vitest run` exits with code 1, and the check script fails (D-82).
-- **D-86** `test/http/router.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error class of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, and D-72:
+- **D-86** `test/http/router.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error code of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, D-44, and D-72:
   - the status and the `code`
   - for `VALIDATION`, the member `errors`
+  - for a `ConsumerError`: status 202, the body `{ ulid }`, and one log line
   - for status 500: one log line, and a `detail` without the text of the error.
 
   If a route has a path ULID, its tests send an unknown ULID and a ULID that is not valid (D-35). Each of these requests gets status 404. The examples of the kit and of the recipes obey this rule. `test/http/router.test.js` also does a test of `toErrorPage()`, and of the 404 problem response and the 404 error page for a path that no route handles (D-40). The recipe "remove the example" keeps this file.
@@ -314,15 +396,27 @@ To change a decision, change this file first. Then change the documents and the 
 
   | Layer | Method |
   | --- | --- |
-  | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` |
+  | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error |
   | Consumer | `testEvent()`, then `handle()` |
-  | Read-model class | A new instance runs all migrations, and each RPC method works |
+  | Read-model class | A new instance runs all migrations, and each RPC method works. The names in `_migrations` agree with the constant `migrationNames` of the test file (D-64). |
   | Route | `exports.default.fetch()` from `'cloudflare:workers'`, with a setup file that imports `'cloudflare:test'` (D-88) |
-  | Problem response | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response |
-  | Error page | `toErrorPage()` with a fake error, then the status, the content type, and the text of the page |
+  | Problem response | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response. For a `ConsumerError`: status 202 and the body `{ ulid }`. |
+  | Error page | `toErrorPage()` with a fake error, then the status, the content type, the two headers of `htmlPage()`, and the text of the page. For a `ConsumerError`: the page with status 202. |
   | Cron | `exports.default.scheduled()` from `'cloudflare:workers'`: `scheduled()` calls `redeliver()` and `stats()` |
 
   The type of `exports.default` has no method `scheduled()`. Thus the cron test casts `exports.default` with JSDoc, first to `unknown` and then to `{ scheduled(): Promise<unknown> }`. This form passes the type check (D-80). The cron test does not import `src/index.js`.
+
+  The tests also obey these rules:
+  - An aggregate test compares the code of an error, for example `toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))` (D-41).
+  - The tests of `toProblem()` and of `toErrorPage()` use a plain Error with an error code of the kit, for example `NOT_FOUND`. They compare the status and the text of the error in the response (D-41, D-43).
+  - The router tests of a `ConsumerError` make the error without an event: `new ConsumerError({ consumer: 'FakeProjection', aggregateUlid, cause: 'x' })`. Thus `test/http/router.test.js` does not use the example.
+  - The test of status 500 makes sure that the log line contains the stack of the error and of its `cause` (D-72).
+  - If a route has a path ULID and a body, the requests of its 404 test send a body that is valid. One route test sends a body that is not valid and a path value that is not a ULID. The response gets status 400 (D-35).
+  - The route test of a `POST` body that is not JSON compares the status and the code `VALIDATION`. It also compares the `path` and the `code` of the issue. It does not compare the message of the issue (D-37). A second route test sends a body that is not JSON to the `PUT` route. The reason: the controller of each route with a body has its own `.catch(() => null)` (D-37).
+  - One route test sends a ULID with small letters in the query field `after`, and the response gets status 400 (D-35).
+  - `test/lib/html.test.js` does the tests of the tag `html`, of `raw()`, and of `htmlPage()`. These tests include a value that contains HTML, a body that is a plain string, and the two headers (D-128).
+  - The web route tests examine the two headers on the page of a user and on a 404 error page. One web route test gets the page of a user with the email address `"><img src=x onerror=alert(1)>&'`. The test makes sure that the page contains only the escaped text (D-128).
+  - A test of an HTML page does not compare markup across two lines (D-128).
 
 - **D-87** **(detail)** `npm run coverage` writes a coverage report with `@vitest/coverage-istanbul`. The reason: the Workers Vitest plugin does not support V8 coverage (fact 24). The report has no threshold, and the check script does not run it.
 - **D-88** **(detail)** A test file has the name of its source file and the extension `.test.js`. Vitest runs only the files `test/**/*.test.js`. The setup file `test/setup.js` imports `'cloudflare:test'`. This import runs `src/index.js` before the tests of each file. Thus `Zeg()` and `setupDurableEvents()` run before each test file.
@@ -389,7 +483,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error class (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.
@@ -417,19 +511,20 @@ To change a decision, change this file first. Then change the documents and the 
     consumers/
       projections/      the consumers that write a read model
       reactors/         the consumers that dispatch a follow-up command
-    read-models/        X.js and X.migrations.js for each read-model class
+    read-models/        X.js for each read-model class
     middleware/         Zeg middleware functions
-    lib/                helpers, route helpers, HTML helpers, and shared zod schemas
+    lib/                html.js: the HTML helpers
   test/                 the same folders as src/
   docs/decisions.md     this file
   ```
 
-- **D-121** **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). Helpers and shared zod schemas are in `src/lib/`. The route helpers are in `src/lib/request.js`, and the HTML helpers are in `src/lib/html.js` (D-48). Thus `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
+- **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
 - **D-122** **(detail)** The kit keeps at least one pair in `src/commands/` and one in `src/queries/`. If a project removes all pairs of one kind, it must also remove the option of that kind from `Zeg()`. The reason: Zeg stops the Worker for a glob output with no files (fact 4).
-- **D-123** **(detail)** Each glob reads only the top level of its glob folder (`*.js`). The glob of the consumers has two patterns: `./consumers/projections/*.js` and `./consumers/reactors/*.js`. Zeg and durable-events do not get a file in a subfolder of a glob folder.
+- **D-123** **(detail)** Each glob reads only the top level of its glob folder (`*.js`). The glob of the consumers has two patterns: `./consumers/projections/*.js` and `./consumers/reactors/*.js`. Zeg and durable-events do not get a file in a subfolder of a glob folder. The patterns of `import.meta.glob` stay relative, in `src/index.js` and in the tests. The import alias does not apply to them (D-127). The keys of a hand-written glob output also stay relative, for example the key `'../src/commands/SendWelcomeEmailHandler.js'` in `test/index.test.js` (D-89). A glob with an alias operates, but its keys have a different form (fact 29).
 - **D-124** The folder of a consumer sets its order. Each projection runs before each reactor. The file names have no numbers (D-50). **(detail)** durable-events sorts the paths of a glob by character code (durable-events `src/config.js`). The path `./consumers/projections/` comes before the path `./consumers/reactors/`. In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The durable-events README gives numbers in the file names. The kit does not need these numbers. A projection writes only its own read model. A reactor uses only the event, not a read model (durable-events README, section Consumers).
 - **D-125** **(detail)** An aggregate class extends `AggregateRoot`, and it is the default export of its file in `src/aggregates/`. In `applyEvents()`, a `switch (true)` with `instanceof` cases gives each case the type of its event class (D-80). An aggregate has no field with the names `ulid`, `version`, `unsavedEvents`, `recordThat`, `save`, or `withMetadata`. `AggregateRoot` uses these names, and `load()`, `start()`, and `fromHistory()` throw a `USAGE` error for such a field (durable-events `src/aggregate-root.js`, constant `RESERVED`).
 - **D-126** **(detail)** The Worker entry `src/index.js` has this order: `Zeg()`, `setupDurableEvents()`, the class exports, and the default export.
+- **D-127** An import of a file from another folder uses an import alias of the form `#<folder>/<file>.js`, for example `import UserRegistered from '#events/UserRegistered.js';`. This rule applies to the source files and to the test files. It also applies to an import that goes down into a folder: `src/index.js` imports `#http/router.js`. A relative import with `./` is only for a file in the same folder. The patterns of `import.meta.glob` stay relative (D-123). **(detail)** The field `imports` of `package.json` is the only configuration (fact 28). It has one entry for each folder of `src/`: `#aggregates/*`, `#commands/*`, `#consumers/*`, `#events/*`, `#http/*`, `#lib/*`, `#middleware/*`, `#queries/*`, and `#read-models/*`. A new folder in `src/` gets a new entry. The ESLint rule `no-restricted-imports` forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84). This rule does not examine a JSDoc type, a dynamic `import()`, or a glob pattern (fact 30). The alias rule also applies to a JSDoc type and to a dynamic `import()`. A wrong alias makes the type check fail with the error TS2307 (D-80). The kit has no alias for `test/`. A test helper stays in the folder of its test, or the project adds an alias for `test/`. The order of the imports in a file is: the packages, then the import aliases in alphabetical order, then the files of the same folder.
 
 ## Process
 
@@ -443,7 +538,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Facts
 
-The facts come from the examination of the libraries, from the spike, from the review kit, and from the phase 2 review, on 2026-12-05.
+The facts come from the examination of the libraries, from the spike, from the review kit, and from the phase 2 review, on 2026-12-05. Facts 28 to 34 come from the prototypes and the reviews of round 17, on 2026-12-08.
 
 1. The spike ran on Node.js 22.23.5. It passed these steps: the install, `vite build`, `vite dev`, `vite preview`, and 4 of 4 tests in workerd. No library code changed. The scope of the spike was smaller than the kit:
    - It used the versions of the first table of D-13, except itty-router: the spike had no router.
@@ -493,6 +588,13 @@ The facts come from the examination of the libraries, from the spike, from the r
 
 26. With the lock file before round 12, `npm ci` of npm 10.9.9 (Node.js 22.23.5) failed: "lock file's @types/node@18.19.130 does not satisfy @types/node@26.6.11". `npm ci` of npm 11.21.3 passed. `wrangler` 4.171.0 needs `cloudflare` 5.2.0, and `cloudflare` needs `@types/node` `^18.11.18`. `npm install --package-lock-only` of npm 10.9.9 changed only two packages. `@types/node` 26.6.11 and `undici-types` 8.9.0 are now at the top level. The old versions are under `cloudflare`. Then `npm ci` and the check script passed with npm 10.9.9 and with npm 11.21.3.
 27. The `class_name` of a binding in `durable_objects.bindings`, and the key in `exports`, must match a Durable Object class that the Worker exports. An environment does not get the Durable Object bindings from the top level (https://developers.cloudflare.com/containers/configuration/wrangler/ and https://developers.cloudflare.com/durable-objects/reference/environments/).
+28. `tsc` 7.0.2, Vite 8.4.1, and Vitest 5.1.2 read the field `imports` of `package.json` with no other configuration. A JSDoc type with an alias passes the type check. A wrong alias gives the error TS2307. An entry for a folder that does not exist makes no error. Vite resolves each alias in the build. The Worker bundle contains no alias.
+29. A glob with an alias operates in Vite 8.4.1, for example `import.meta.glob('#events/*.js')`. But its keys have the form `/src/events/X.js`, not `./events/X.js`. The hand-written glob outputs of the tests use relative keys (D-89).
+30. The ESLint rule `no-restricted-imports` examines an `import` declaration and an `export ... from` declaration. It does not examine a dynamic `import()`, a JSDoc type, or a glob pattern.
+31. `z.ulid()` of zod 4.6.7 also accepts small letters. `isUlid()` of durable-events accepts only capital letters. `z.ulid().uppercase()` and `isUlid()` gave the same result for 31 test values. A ULID with small letters gets the issue `Invalid uppercase`. The value `not-a-ulid` gets two issues: `Invalid ULID` and `Invalid uppercase`. Each of these issues has the code `invalid_format`. For the body `null`, `z.object()` gives the issue `{ path: [], code: 'invalid_type', message: 'Invalid input: expected object, received null' }`.
+32. A `ConsumerError` has the property `aggregateUlid`, also when `forget()` throws it (durable-events `src/errors.js` and `src/aggregate-root.js`). `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (durable-events `src/delivery.js`). The function `redeliver()` does not throw it. It puts each error into the list `errors` of its result.
+33. `JSON.stringify()` of an Error gives `{}`. With the list `['name', 'message', 'code', 'stack', 'cause']` as the second argument, the result contains these fields of the error and of each `cause`, with no depth limit. The expression `JSON.parse(JSON.stringify(error ?? null, [...]))` throws for a circular `cause`, for a thrown Symbol, and for a thrown function. It also throws for a BigInt as the thrown value, and for a BigInt in one of the five fields at each depth of `cause`. It also throws if a method `toJSON()` of the thrown value or of a `cause` throws. It also throws if the method `toJSON()` of the thrown value returns `undefined`. A thrown string gives the string. A thrown plain object without these five fields gives `{}`. For a `ConsumerError`, `JSON.stringify()` uses the method `toJSON()` of the error. Thus the result does not contain the stack of the `ConsumerError`. The list also removes the other fields of `toJSON()`, for example `consumer` and `aggregateUlid`.
+34. Prettier 3.10.2 formats a template literal with the tag name `html` as HTML. Thus the white space of a page changes with the format.
 
 ## History
 
@@ -599,3 +701,30 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The consumers are in `src/consumers/projections/` and `src/consumers/reactors/`. Their file names have no numbers (D-50, D-123, D-124).
   - New terms: API route, web route, controller, and error page. The terms Route, Glob folder, Projection, Reactor, and Helper changed.
   - The tests of `toProblem()` moved to `test/http/router.test.js`. The route test of the ULID of another aggregate type is removed (D-86).
+- Revision 7, 2026-12-08: the answers of round 17. The changes:
+  - The eight decisions of the owner:
+    - An import of a file from another folder uses an import alias. ESLint forbids a relative import of such a file (D-84, D-127).
+    - Round 17 removed `src/lib/request.js` and its route helpers `pathUlid()`, `readBody()`, and `runCommand()`. A controller validates the body inline. It does not examine a path ULID, and it catches no error. The function in the option `catch` of the router makes the response with status 202 (D-35, D-37, D-40, D-42, D-43, D-44, D-48, D-49).
+    - Round 17 removed `src/lib/schemas.js` with `ulidSchema` and `emailSchema`. A controller writes `z.email()` and `z.ulid().uppercase()` inline (D-30, D-35).
+    - `src/lib/html.js` has the tag `html`, `raw()`, and `htmlPage()`. `escapeHtml()` is not an export now. `htmlPage()` sets two headers on each HTML page and each error page (D-05, D-48, D-128).
+    - Round 17 removed `src/lib/errors.js` with the classes `NotFoundError` and `DomainRuleError`. The kit now throws a plain Error with an error code of the kit: `NOT_FOUND` or `DOMAIN_RULE` (D-41, D-43, D-52).
+    - Round 17 removed `src/lib/log.js` with `errorFields()`. Three places write the log expression, and the owner accepted its limit (D-72).
+    - The migrations are one object literal in the constructor of the read-model class. Round 17 removed the file `<Class>.migrations.js` (D-63, D-64).
+    - The RPC method `putUser()` of `UsersReadModel` has the new name `addUser()`. It is still an upsert with the version guard (D-56). The kit is a template. Thus one change gives the new name. A project in production makes two changes for a new name of an RPC method (D-91).
+  - New decisions: D-127 for the import aliases, and D-128 for the HTML pages.
+  - The other changed decisions:
+    - the flow of the example, without the check of the path ULID (D-27)
+    - "the router" in place of "the route" for the writer of an error in a request (D-72)
+    - the rule `no-dupe-keys`, the reason for `sort-keys`, and the Prettier layout of a template with the tag `html` (D-83)
+    - the tests of round 17 (D-86)
+    - "error code" in place of "error class" for a new rule of a project (D-116)
+    - the folders and the helpers (D-120, D-121).
+  - New notes: a static asset does not get the two headers (D-78), and the glob patterns stay relative (D-123).
+  - New terms: import alias and error code. The terms Object key, Error page, and Helper changed.
+  - Facts 28 to 34 are new.
+  - The changes of the API:
+    - After a `ConsumerError`, the response of each API route gets status 202 with the body `{ ulid }`. Before, the 202 response of a `PUT` route had no body (D-44, D-49).
+    - A write request with a body that is not valid and a path value that is not a ULID gets status 400. Before, it got status 404 (D-35).
+    - For a read request with a path value that is not a ULID, the `detail` of the 404 response is the text of the handler. An example is `The user does not exist.` Before, the `detail` was `The resource does not exist.` (D-35).
+    - A body that is not JSON gets the zod issue code `invalid_type`. A ULID that is not valid in a query string gets the zod issue code `invalid_format` (D-35, D-37).
+    - Each HTML page and each error page has the two headers of `htmlPage()` (D-128).

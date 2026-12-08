@@ -75,6 +75,7 @@ describe('the user API routes', () => {
     expect(problem.errors[0].path).toEqual(['email']);
   });
 
+  // The controller changes a body that is not JSON into null. Then zod refuses the null (D-37).
   it('returns status 400 for a body that is not JSON', async () => {
     const response = await exports.default.fetch('https://example.com/api/users', {
       method: 'POST',
@@ -82,9 +83,35 @@ describe('the user API routes', () => {
     });
 
     expect(response.status).toBe(400);
-    expect((await response.json()).errors).toEqual([
-      { path: [], code: 'custom', message: 'The body is not JSON.' },
-    ]);
+    const problem = await response.json();
+    expect(problem.code).toBe('VALIDATION');
+    expect(problem.errors).toHaveLength(1);
+    expect(problem.errors[0]).toMatchObject({ path: [], code: 'invalid_type' });
+  });
+
+  // The controller of each route with a body has its own .catch(() => null) (D-37). This test sends
+  // a body that is not JSON to PUT /api/users/:ulid/email.
+  it('returns status 400 for a PUT body that is not JSON', async () => {
+    const response = await exports.default.fetch(`https://example.com/api/users/${ulid()}/email`, {
+      method: 'PUT',
+      body: 'not JSON',
+    });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('VALIDATION');
+  });
+
+  // z.ulid() also accepts small letters. The read model compares the bytes of the ULIDs. Thus the
+  // schema of the controller accepts only capital letters (D-35).
+  it('returns status 400 for a ULID with small letters in the query string', async () => {
+    const capital = await api('GET', '/users?after=01ARZ3NDEKTSV4RRFFQ69G5FAV');
+    const small = await api('GET', '/users?after=01arz3ndektsv4rrffq69g5fav');
+
+    expect(capital.status).toBe(200);
+    expect(small.status).toBe(400);
+    const problem = await small.json();
+    expect(problem.code).toBe('VALIDATION');
+    expect(problem.errors[0].path).toEqual(['after']);
   });
 
   it('returns status 400 for a PUT body and a GET query string that are not valid', async () => {
@@ -93,6 +120,15 @@ describe('the user API routes', () => {
 
     expect(put.status).toBe(400);
     expect(list.status).toBe(400);
+  });
+
+  // The controller validates the body before the handler loads the user. Thus a body that is not
+  // valid gets status 400, also with a path value that is not a ULID (D-35).
+  it('returns status 400 for a PUT body that is not valid and a path value that is not a ULID', async () => {
+    const response = await api('PUT', '/users/not-a-ulid/email', { email: 'not an email' });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('VALIDATION');
   });
 
   it('returns status 404 for a path ULID that is not valid, and for an unknown user', async () => {
