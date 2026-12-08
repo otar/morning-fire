@@ -6,18 +6,10 @@
   "license": "MIT",
   "type": "module",
   "imports": {
-    "#aggregates/*": "./src/aggregates/*",
-    "#commands/*": "./src/commands/*",
-    "#consumers/*": "./src/consumers/*",
-    "#events/*": "./src/events/*",
-    "#http/*": "./src/http/*",
-    "#lib/*": "./src/lib/*",
-    "#middleware/*": "./src/middleware/*",
-    "#queries/*": "./src/queries/*",
-    "#read-models/*": "./src/read-models/*"
+    "#/*": "./src/*"
   },
   "engines": {
-    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+    "node": "^24.14.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "vite dev",

@@ -40,7 +40,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
 - **Web route:** a route with a path outside `/api`. Its controller returns an HTML page (D-40).
 - **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
-- **Import alias:** a name that starts with `#` for a folder of `src/`, for example `#events` in `#events/UserRegistered.js`. The field `imports` of `package.json` defines the import aliases (D-127).
+- **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js` (D-120).
 - **Read model:** the data that query handlers read. **Read-model class:** the SQLite Durable Object class that keeps one read model (D-60).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62).
@@ -153,10 +153,10 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Put the Zeg middleware functions in `src/middleware/` (D-70).
 - If the project keeps no pair in `src/commands/` or `src/queries/`, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
 - When the project gets the first pair of a kind, add the option of that kind to `Zeg()` again (D-122).
-- Import a file of another folder with its import alias, for example `import UserRegistered from '#events/UserRegistered.js';`. Use `./` only for a file in the same folder (D-127).
-- Obey this alias rule in the source files and in the test files. Also obey it for a file in a subfolder: `src/index.js` imports `#http/router.js` (D-127).
+- Import a file of another folder with its import alias, for example `import UserRegistered from '#/events/UserRegistered.js';`. Use `./` only for a file in the same folder (D-127).
+- Obey this alias rule in the source files and in the test files. Also obey it for a file in a subfolder: `src/index.js` imports `#/http/router.js` (D-127).
 - Obey the same alias rule in a JSDoc type and in a dynamic `import()`. ESLint does not examine them (D-127).
-- If you add a folder to `src/`, add its entry to the field `imports` of `package.json` (D-127).
+- Keep the one entry of the field `imports` of `package.json`: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry (D-127).
 - Keep a test helper in the folder of its test. If a test helper is necessary for more than one test folder, add an alias for `test/` to `imports` (D-127).
 - Write the imports in this order: the packages, the import aliases, and the files of the same folder. Put the import aliases in alphabetical order (D-127). The modules `cloudflare:workers` and `cloudflare:test` are in the group of the packages.
 
@@ -485,7 +485,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    ```js
    // Loads a user, calls changeName(), and calls save(). The user records UserNameChanged (D-22). The
    // handler returns nothing (D-29).
-   import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+   import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class ChangeUserNameHandler {
      /** @param {import('./ChangeUserName.js').default} message */
@@ -509,9 +509,9 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    // The example aggregate: one user. Each method returns nothing. The command handler calls save()
    // after the method (D-52).
    import { AggregateRoot } from 'durable-events';
-   import UserEmailChanged from '#events/UserEmailChanged.js';
-   import UserNameChanged from '#events/UserNameChanged.js';
-   import UserRegistered from '#events/UserRegistered.js';
+   import UserEmailChanged from '#/events/UserEmailChanged.js';
+   import UserNameChanged from '#/events/UserNameChanged.js';
+   import UserRegistered from '#/events/UserRegistered.js';
 
    export default class UserAggregateRoot extends AggregateRoot {
      email = null;
@@ -636,7 +636,7 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    ```js
    // Starts a user, calls register(), and calls save(). The user records UserRegistered (D-22). The
    // controller makes a new ULID for each request (D-34, D-36). The handler returns nothing (D-29).
-   import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+   import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class RegisterUserHandler {
      /** @param {import('./RegisterUser.js').default} message */
@@ -758,7 +758,7 @@ An event records one change of an aggregate. The class name and the fields are s
    `src/aggregates/UserAggregateRoot.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '#events/UserNameChanged.js';
+   import UserNameChanged from '#/events/UserNameChanged.js';
    ```
 
    After the field `email = null;`:
@@ -780,7 +780,7 @@ An event records one change of an aggregate. The class name and the fields are s
    `test/aggregates/UserAggregateRoot.test.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '#events/UserNameChanged.js';
+   import UserNameChanged from '#/events/UserNameChanged.js';
    ```
 
    At the end of `describe()`:
@@ -836,7 +836,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    // A workspace. WorkspaceReactor opens one workspace for each new user (D-59). Each method returns
    // nothing. The command handler calls save() after the method (D-52).
    import { AggregateRoot } from 'durable-events';
-   import WorkspaceOpened from '#events/WorkspaceOpened.js';
+   import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
    export default class WorkspaceAggregateRoot extends AggregateRoot {
      ownerUlid = null;
@@ -885,7 +885,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    // of the event of the reactor. Thus a second delivery of the event opens no second workspace
    // (D-59).
    import { ConcurrencyError } from 'durable-events';
-   import WorkspaceAggregateRoot from '#aggregates/WorkspaceAggregateRoot.js';
+   import WorkspaceAggregateRoot from '#/aggregates/WorkspaceAggregateRoot.js';
 
    export default class OpenWorkspaceHandler {
      /** @param {import('./OpenWorkspace.js').default} message */
@@ -922,8 +922,8 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    // pattern is "A reactor that makes a new aggregate" of the durable-events README (D-59).
    import { command } from '@otar/zeg';
    import { ConsumerError, EventConsumer } from 'durable-events';
-   import OpenWorkspace from '#commands/OpenWorkspace.js';
-   import UserRegistered from '#events/UserRegistered.js';
+   import OpenWorkspace from '#/commands/OpenWorkspace.js';
+   import UserRegistered from '#/events/UserRegistered.js';
 
    export default class WorkspaceReactor extends EventConsumer {
      // This reactor changes state. Thus replay() must not run it for the old users (D-57).
@@ -963,8 +963,8 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    ```js
    import { ulid } from 'durable-events';
    import { describe, expect, it } from 'vitest';
-   import WorkspaceAggregateRoot from '#aggregates/WorkspaceAggregateRoot.js';
-   import WorkspaceOpened from '#events/WorkspaceOpened.js';
+   import WorkspaceAggregateRoot from '#/aggregates/WorkspaceAggregateRoot.js';
+   import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
    describe('WorkspaceAggregateRoot', () => {
      it('records WorkspaceOpened for a new workspace', () => {
@@ -999,10 +999,10 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    import { Zeg } from '@otar/zeg';
    import { testEvent } from 'durable-events';
    import { describe, expect, it } from 'vitest';
-   import WorkspaceAggregateRoot from '#aggregates/WorkspaceAggregateRoot.js';
-   import OpenWorkspace from '#commands/OpenWorkspace.js';
-   import WorkspaceReactor from '#consumers/reactors/WorkspaceReactor.js';
-   import UserRegistered from '#events/UserRegistered.js';
+   import WorkspaceAggregateRoot from '#/aggregates/WorkspaceAggregateRoot.js';
+   import OpenWorkspace from '#/commands/OpenWorkspace.js';
+   import WorkspaceReactor from '#/consumers/reactors/WorkspaceReactor.js';
+   import UserRegistered from '#/events/UserRegistered.js';
 
    describe('WorkspaceReactor', () => {
      // This test uses the handlers of src/index.js. Thus it comes before the Zeg() call of the next
@@ -1247,7 +1247,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    `src/index.js`, after the last class export:
 
    ```js
-   export { WorkspacesReadModel } from '#read-models/WorkspacesReadModel.js';
+   export { WorkspacesReadModel } from '#/read-models/WorkspacesReadModel.js';
    ```
 
 4. In `wrangler.jsonc`, add a binding and an entry in `exports` (D-61). Do not add the field `migrations`. If `wrangler.jsonc` has an environment in the field `env`, also add the binding to the field `durable_objects` of the environment. An environment does not get this field from the top level.
@@ -1273,7 +1273,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    // Writes each workspace event to WorkspacesReadModel (D-56).
    import { env } from 'cloudflare:workers';
    import { EventConsumer } from 'durable-events';
-   import WorkspaceOpened from '#events/WorkspaceOpened.js';
+   import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
    export default class WorkspacesProjection extends EventConsumer {
      /** @param {import('durable-events').Recorded} event */
@@ -1355,8 +1355,8 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     import { env } from 'cloudflare:workers';
     import { testEvent, ulid } from 'durable-events';
     import { describe, expect, it } from 'vitest';
-    import WorkspacesProjection from '#consumers/projections/WorkspacesProjection.js';
-    import WorkspaceOpened from '#events/WorkspaceOpened.js';
+    import WorkspacesProjection from '#/consumers/projections/WorkspacesProjection.js';
+    import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
     describe('WorkspacesProjection', () => {
       // All tests of this file use the instance 'global'. Thus the test uses new ULIDs as keys (D-89).
@@ -1593,7 +1593,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
    `src/consumers/projections/UsersProjection.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '#events/UserNameChanged.js';
+   import UserNameChanged from '#/events/UserNameChanged.js';
    ```
 
    In `handle()`, after the `break;` of the case group of `UserRegistered` and `UserEmailChanged`:
@@ -1690,7 +1690,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
    `test/consumers/projections/UsersProjection.test.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '#events/UserNameChanged.js';
+   import UserNameChanged from '#/events/UserNameChanged.js';
    ```
 
    At the end of `describe()`:
@@ -1798,7 +1798,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    `src/http/controllers/api/users.js`, after the import of `ChangeUserEmail`:
 
    ```js
-   import ChangeUserName from '#commands/ChangeUserName.js';
+   import ChangeUserName from '#/commands/ChangeUserName.js';
    ```
 
    Before the comment of the function `getUserController()`:
@@ -1823,7 +1823,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    // message (D-21). A controller catches no error. The option catch of the API router gives the
    // status of each error (D-43).
    import { query } from '@otar/zeg';
-   import GetWorkspace from '#queries/GetWorkspace.js';
+   import GetWorkspace from '#/queries/GetWorkspace.js';
 
    // Returns the workspace of a user: GET /api/users/:ulid/workspace (D-48). The read model has no
    // row for a path value that is not a ULID. Thus the response gets status 404 (D-35).
@@ -1920,7 +1920,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    `src/http/controllers/api/users.js`, after the import of `ListUsers`:
 
    ```js
-   import ListUsersByEmail from '#queries/ListUsersByEmail.js';
+   import ListUsersByEmail from '#/queries/ListUsersByEmail.js';
    ```
 
    The function `listUsersController()`. Replace the whole function:
@@ -1989,7 +1989,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
 
 4. Add the route to `apiRoutes()` in `src/http/routes/api.js` (D-40, D-47). Write the path without `/api`, because the API router has the base path `/api` (D-40). If two routes of the list can match the same path, register the route with the fixed path first (D-47). If the project has no file `src/http/routes/api.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
 
-   `src/http/routes/api.js`, the import from `#http/controllers/api/users.js`. Add `changeUserNameController` to it:
+   `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. Add `changeUserNameController` to it:
 
    ```js
    import {
@@ -1998,13 +1998,13 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
      getUserController,
      listUsersController,
      registerUserController,
-   } from '#http/controllers/api/users.js';
+   } from '#/http/controllers/api/users.js';
    ```
 
-   After the import from `#http/controllers/api/users.js`:
+   After the import from `#/http/controllers/api/users.js`:
 
    ```js
-   import { getWorkspaceController } from '#http/controllers/api/workspaces.js';
+   import { getWorkspaceController } from '#/http/controllers/api/workspaces.js';
    ```
 
    In `apiRoutes()`, after `router.put('/users/:ulid/email', changeUserEmailController);`:
@@ -2139,7 +2139,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    import { command } from '@otar/zeg';
    import { ulid } from 'durable-events';
    import { z } from 'zod';
-   import RegisterUser from '#commands/RegisterUser.js';
+   import RegisterUser from '#/commands/RegisterUser.js';
 
    // Registers a user: POST /api/users (D-45). The controller makes the ULID of the new user (D-34).
    export async function registerUserController(request) {
@@ -2154,10 +2154,10 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
 
    If the project has no file `src/http/routes/api.js`, make it with the code at the end of [Remove the example](#remove-the-example). That code contains this route already. Else add the route to the file.
 
-   `src/http/routes/api.js`, the import from `#http/controllers/api/users.js`. If the file has this import already, add `registerUserController` to it:
+   `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. If the file has this import already, add `registerUserController` to it:
 
    ```js
-   import { registerUserController } from '#http/controllers/api/users.js';
+   import { registerUserController } from '#/http/controllers/api/users.js';
    ```
 
    In `apiRoutes()`:
@@ -2261,8 +2261,8 @@ A web route has a path outside `/api`. Its controller returns an HTML page (D-40
    // The web controllers of the users (D-45, D-47). A web controller returns an HTML page. The tag
    // html`...` escapes each value in the page (D-48, D-128).
    import { query } from '@otar/zeg';
-   import { html, htmlPage } from '#lib/html.js';
-   import GetUser from '#queries/GetUser.js';
+   import { html, htmlPage } from '#/lib/html.js';
+   import GetUser from '#/queries/GetUser.js';
 
    // Returns an HTML page with the email address of a user: GET /users/:ulid (D-45).
    export async function getUserController(request) {
@@ -2277,7 +2277,7 @@ A web route has a path outside `/api`. Its controller returns an HTML page (D-40
    }
    ```
 
-3. Add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get('/users/:ulid', getUserController);` (D-40, D-47). The web router has no base path. Thus write the full path. Import the controller with its import alias, for example `import { getUserController } from '#http/controllers/web/users.js';` (D-127). Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78). If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
+3. Add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get('/users/:ulid', getUserController);` (D-40, D-47). The web router has no base path. Thus write the full path. Import the controller with its import alias, for example `import { getUserController } from '#/http/controllers/web/users.js';` (D-127). Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78). If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
 4. Add a row for the route to the table in `public/index.html` (D-78). Also add a row to the table of the section API of `README.md` (D-110). The rows of `GET /users/:ulid` are the example.
 5. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 8 of [Add a route](#add-a-route). Make sure that each response has the correct status and the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42). Do not compare markup across two lines (D-128). Also make sure that the page and the error page have the two headers of `htmlPage()` (D-86, D-128).
 
@@ -2349,7 +2349,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `src/aggregates/UserAggregateRoot.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
 
     ```js
-    import UserDisplayNameChanged from '#events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
     In `changeName()`, the call of `recordThat()`. The method still returns nothing (D-52):
@@ -2376,7 +2376,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `src/consumers/projections/UsersProjection.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
 
     ```js
-    import UserDisplayNameChanged from '#events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
     In `handle()`, the case that replaces the case of `UserNameChanged`:
@@ -2396,7 +2396,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `test/aggregates/UserAggregateRoot.test.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
 
     ```js
-    import UserDisplayNameChanged from '#events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
     The two tests that name the event:
@@ -2433,7 +2433,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `test/consumers/projections/UsersProjection.test.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
 
     ```js
-    import UserDisplayNameChanged from '#events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
     In the test "keeps the newer name if the same event or an older event comes again":
@@ -2457,7 +2457,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
 
     ```js
     import { describe, expect, it } from 'vitest';
-    import UserDisplayNameChanged from '#events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
 
     describe('UserDisplayNameChanged', () => {
       const [toVersion2] = UserDisplayNameChanged.upcasters;
@@ -2508,7 +2508,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    // Erases the personal data of a user with forget() of durable-events (D-73). forget() erases the
    // payloads of all events of the user, and calls forget() of each consumer. This handler is the
    // second exception of D-22: it calls forget(), not save(). The handler returns nothing (D-29).
-   import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+   import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class ForgetUserHandler {
      /** @param {import('./ForgetUser.js').default} message */
@@ -2572,7 +2572,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    `src/http/controllers/api/users.js`, before the import of `RegisterUser`:
 
    ```js
-   import ForgetUser from '#commands/ForgetUser.js';
+   import ForgetUser from '#/commands/ForgetUser.js';
    ```
 
    Before the comment of the function `getUserController()`:
@@ -2589,7 +2589,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    }
    ```
 
-   `src/http/routes/api.js`, the import from `#http/controllers/api/users.js`. Add `forgetUserController` to it. In the order of the recipes, the import is:
+   `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. Add `forgetUserController` to it. In the order of the recipes, the import is:
 
    ```js
    import {
@@ -2599,7 +2599,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
      getUserController,
      listUsersController,
      registerUserController,
-   } from '#http/controllers/api/users.js';
+   } from '#/http/controllers/api/users.js';
    ```
 
    In `apiRoutes()`, after `router.get('/users/:ulid', getUserController);`:
@@ -2886,7 +2886,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
    // another request changed the user after the end user read it, the handler throws an Error with
    // the code PRECONDITION_FAILED (D-73).
    import { ConcurrencyError } from 'durable-events';
-   import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+   import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class ChangeUserEmailHandler {
      /** @param {import('./ChangeUserEmail.js').default} message */
@@ -3177,7 +3177,7 @@ A project removes the example before it adds its own features. The example is th
    - the folder `src/http/controllers/`, with `api/users.js` and `web/users.js`
    - the folder `src/http/routes/`, with `api.js` and `web.js`. A routes function without routes does not use its parameter `router`. Then ESLint fails with the rule `no-unused-vars` (D-83).
    - `test/aggregates/`, `test/consumers/`, `test/read-models/`, `test/http/controllers/`, and `test/index.test.js`.
-3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, `test/setup.js`, `test/http/router.test.js`, and `test/lib/html.test.js`. `src/lib/` contains only the HTML helpers, in `src/lib/html.js` (D-121, D-128). Also keep all nine entries of the field `imports` of `package.json`. An entry for a folder that does not exist makes no error (D-127, fact 28).
+3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, `test/setup.js`, `test/http/router.test.js`, and `test/lib/html.test.js`. `src/lib/` contains only the HTML helpers, in `src/lib/html.js` (D-121, D-128). Also keep the entry `"#/*": "./src/*"` of the field `imports` of `package.json` (D-127).
 4. If the project keeps no pair of a kind, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
 5. If the project keeps no consumer, remove the cron trigger and `scheduled()` (D-79). Step 2 removes the cron test. If the project keeps the cron trigger, add the cron test of step 10 of [Add a consumer](#add-a-consumer) (D-86).
 6. Remove the export of `UsersReadModel` from the Worker entry (D-61). Keep the two patterns of the consumer glob (D-123). A glob output with no files gives no consumer to durable-events.
@@ -3189,10 +3189,10 @@ A project removes the example before it adds its own features. The example is th
    // classes, and handles the requests.
    import { Zeg } from '@otar/zeg';
    import { setupDurableEvents } from 'durable-events';
-   import { router } from '#http/router.js';
-   import { background } from '#middleware/background.js';
-   import { logDispatch } from '#middleware/logDispatch.js';
-   import { traceDispatch } from '#middleware/traceDispatch.js';
+   import { router } from '#/http/router.js';
+   import { background } from '#/middleware/background.js';
+   import { logDispatch } from '#/middleware/logDispatch.js';
+   import { traceDispatch } from '#/middleware/traceDispatch.js';
 
    // The project has no pairs now. Zeg stops the Worker for a glob output with no files (D-122). When
    // the project gets the first pair of a kind, add the option of that kind again.
@@ -3229,7 +3229,7 @@ A project removes the example before it adds its own features. The example is th
    import { ConcurrencyError, ConsumerError } from 'durable-events';
    import { Router } from 'itty-router';
    import { ZodError } from 'zod';
-   import { html, htmlPage } from '#lib/html.js';
+   import { html, htmlPage } from '#/lib/html.js';
    ```
 
    The routers at the end of the file. Keep the other parts of the file:
@@ -3326,7 +3326,7 @@ When the project gets the first API route, make the file `src/http/routes/api.js
 // The API routes (D-40, D-47). router.js calls this function with the API router, which has the
 // base path /api. If two routes can match the same path, register the route with the fixed path
 // first (D-47).
-import { registerUserController } from '#http/controllers/api/users.js';
+import { registerUserController } from '#/http/controllers/api/users.js';
 
 /** @param {import('itty-router').RouterType} router */
 export function apiRoutes(router) {
@@ -3337,7 +3337,7 @@ export function apiRoutes(router) {
 `src/http/router.js`, after the imports of the packages. The import aliases are in alphabetical order (D-127):
 
 ```js
-import { apiRoutes } from '#http/routes/api.js';
+import { apiRoutes } from '#/http/routes/api.js';
 ```
 
 After the block of `apiRouter`:
@@ -3354,7 +3354,7 @@ When the project gets the first web route, make the file `src/http/routes/web.js
 // The web routes: the paths outside /api (D-40, D-47). router.js calls this function with the web
 // router. A file in public/ comes before the Worker. Thus a web route cannot use the path of a file
 // in public/, for example / (D-45, D-78).
-import { getUserController } from '#http/controllers/web/users.js';
+import { getUserController } from '#/http/controllers/web/users.js';
 
 /** @param {import('itty-router').RouterType} router */
 export function webRoutes(router) {
@@ -3362,10 +3362,10 @@ export function webRoutes(router) {
 }
 ```
 
-`src/http/router.js`, before the import of `#lib/html.js` (D-127):
+`src/http/router.js`, before the import of `#/lib/html.js` (D-127):
 
 ```js
-import { webRoutes } from '#http/routes/web.js';
+import { webRoutes } from '#/http/routes/web.js';
 ```
 
 After the block of `webRouter`:

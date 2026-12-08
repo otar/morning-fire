@@ -2,8 +2,8 @@
 // the delivery gets the error if the command fails (D-59).
 import { command } from '@otar/zeg';
 import { EventConsumer } from 'durable-events';
-import SendWelcomeEmail from '#commands/SendWelcomeEmail.js';
-import UserRegistered from '#events/UserRegistered.js';
+import SendWelcomeEmail from '#/commands/SendWelcomeEmail.js';
+import UserRegistered from '#/events/UserRegistered.js';
 
 export default class WelcomeEmailReactor extends EventConsumer {
   // replay() does not run this consumer, because a replay must not send the emails again.

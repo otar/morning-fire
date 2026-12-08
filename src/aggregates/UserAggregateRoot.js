@@ -1,8 +1,8 @@
 // The example aggregate: one user. Each method returns nothing. The command handler calls save()
 // after the method (D-52).
 import { AggregateRoot } from 'durable-events';
-import UserEmailChanged from '#events/UserEmailChanged.js';
-import UserRegistered from '#events/UserRegistered.js';
+import UserEmailChanged from '#/events/UserEmailChanged.js';
+import UserRegistered from '#/events/UserRegistered.js';
 
 export default class UserAggregateRoot extends AggregateRoot {
   email = null;

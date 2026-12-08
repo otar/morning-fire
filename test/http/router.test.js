@@ -3,7 +3,7 @@ import { exports } from 'cloudflare:workers';
 import { ConcurrencyError, ConsumerError, DurableEventsError, ulid } from 'durable-events';
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
-import { toErrorPage, toProblem } from '#http/router.js';
+import { toErrorPage, toProblem } from '#/http/router.js';
 
 describe('the router', () => {
   // Router has no default 404. The function in the option finally of the API router gives this

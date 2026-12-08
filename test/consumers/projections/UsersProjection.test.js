@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { testEvent, ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import UsersProjection from '#consumers/projections/UsersProjection.js';
-import UserEmailChanged from '#events/UserEmailChanged.js';
-import UserRegistered from '#events/UserRegistered.js';
+import UsersProjection from '#/consumers/projections/UsersProjection.js';
+import UserEmailChanged from '#/events/UserEmailChanged.js';
+import UserRegistered from '#/events/UserRegistered.js';
 
 describe('UsersProjection', () => {
   it('keeps the newer email address if an older event comes again', async () => {

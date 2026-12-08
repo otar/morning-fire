@@ -2,10 +2,10 @@
 // classes, and handles the requests and the cron trigger.
 import { Zeg } from '@otar/zeg';
 import { ConsumerError, redeliver, setupDurableEvents, stats } from 'durable-events';
-import { router } from '#http/router.js';
-import { background } from '#middleware/background.js';
-import { logDispatch } from '#middleware/logDispatch.js';
-import { traceDispatch } from '#middleware/traceDispatch.js';
+import { router } from '#/http/router.js';
+import { background } from '#/middleware/background.js';
+import { logDispatch } from '#/middleware/logDispatch.js';
+import { traceDispatch } from '#/middleware/traceDispatch.js';
 
 // Zeg needs the glob output without the option "import" (fact 3 of docs/decisions.md). The glob
 // patterns stay relative. They do not use the import aliases (D-123, D-127).
@@ -26,7 +26,7 @@ setupDurableEvents({
 });
 
 export { EventStore } from 'durable-events';
-export { UsersReadModel } from '#read-models/UsersReadModel.js';
+export { UsersReadModel } from '#/read-models/UsersReadModel.js';
 
 export default {
   fetch(request) {

@@ -17,7 +17,7 @@ This file is for people (D-110). `AGENTS.md` is for coding agents (D-111). `CLAU
 
 ## Quick start
 
-You need Node.js `^22.13.0 || ^24.0.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.
+You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.
 
 1. Make a project from the kit (D-06). To use the template, click "Use this template" on the GitHub page of `otar/morning-fire`. Then clone your new repository. To use `git clone`, clone the kit:
 
@@ -193,13 +193,14 @@ docs/decisions.md     the decisions of the kit
 
 The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
 
-The field `imports` of `package.json` gives the import aliases, and it is their only configuration (D-127). An import alias is a name that starts with `#` for a folder of `src/`. For example, the import `#lib/html.js` gets the file `src/lib/html.js`. The rules for the imports:
+The field `imports` of `package.json` gives the import aliases, and it is their only configuration (D-127). An import alias is an import path that starts with `#/`. The prefix `#/` stands for the folder `src/`. For example, the import `#/lib/html.js` gets the file `src/lib/html.js`. The rules for the imports:
 
 - An import of a file from another folder uses the import alias, in the source files and in the test files.
 - A relative import with `./` is only for a file in the same folder.
 - ESLint forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84).
 - The patterns of `import.meta.glob` stay relative (D-123).
-- The field `imports` has one entry for each folder of `src/`. If you add a folder to `src/`, add its entry to this field.
+- The field `imports` has one entry: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry.
+- Node.js accepts an import that starts with `#/` only from versions 24.14.0 and 25.4.0. Thus the range of `engines.node` starts at 24.14.0 (D-14).
 
 ## API
 
@@ -408,7 +409,7 @@ Signature: `redeliver({ store, binding, limit = 100 } = {})`. The result is `{ a
 
 ```js
 import { redeliver } from 'durable-events';
-import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
 const { aggregates, events, errors } = await redeliver({ limit: 50 });
 
@@ -429,7 +430,7 @@ The library keeps no record of a skipped event. Thus, before you call `skip()`, 
 
 ```js
 import { listBehind, skip } from 'durable-events';
-import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
 // The first stopped delivery.
 const { rows } = await listBehind({ limit: 50 });
@@ -455,7 +456,7 @@ Signature: `replay({ consumers, store, binding, after = 0, limit = Infinity } = 
 
 ```js
 import { replay } from 'durable-events';
-import UsersProjection from '#consumers/projections/UsersProjection.js';
+import UsersProjection from '#/consumers/projections/UsersProjection.js';
 
 const { lastSequence, events, done } = await replay({
   consumers: [UsersProjection],
@@ -645,7 +646,7 @@ To update a tool, or `zod`, or `itty-router`, to a new version:
 3. Run the check script.
 4. Change the version list in [Versions](#versions) (D-13).
 
-The range of `engines.node` contains only the Node.js versions that Vitest, ESLint, `@eslint/js`, espree, and eslint-scope accept (D-14). After an update of one of these packages, compare their `engines` fields with this range.
+The range of `engines.node` contains only the Node.js versions that Vitest, ESLint, `@eslint/js`, espree, and eslint-scope accept. It also contains only the Node.js versions that accept an import that starts with `#/` (D-14). After an update of one of these packages, compare their `engines` fields with this range.
 
 ## Rename a project
 
@@ -726,7 +727,7 @@ The three libraries are git dependencies with a full commit SHA, because they ar
 | `vitest` | 5.1.2 | `devDependencies` |
 | `wrangler` | 4.171.0 | `devDependencies` |
 
-Node.js: the field `engines.node` is `^22.13.0 || ^24.0.0 || >=26.0.0` (D-14). The file `.nvmrc` contains `24`. The package manager is npm.
+Node.js: the field `engines.node` is `^24.14.0 || >=26.0.0` (D-14). The file `.nvmrc` contains `24`. The package manager is npm.
 
 ## License
 

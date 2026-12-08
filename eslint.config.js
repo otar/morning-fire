@@ -69,7 +69,7 @@ export default defineConfig([
             {
               group: ['..', '../', '../*', './*/*'],
               message:
-                'Use an import alias, for example "#events/UserRegistered.js". Use "./" only for a file in the same folder (D-127).',
+                'Use an import alias, for example "#/events/UserRegistered.js". Use "./" only for a file in the same folder (D-127).',
             },
           ],
         },
