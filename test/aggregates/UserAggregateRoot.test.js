@@ -1,9 +1,8 @@
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import UserAggregateRoot from '../../src/aggregates/UserAggregateRoot.js';
-import UserEmailChanged from '../../src/events/UserEmailChanged.js';
-import UserRegistered from '../../src/events/UserRegistered.js';
-import { DomainRuleError, NotFoundError } from '../../src/lib/errors.js';
+import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
+import UserEmailChanged from '#events/UserEmailChanged.js';
+import UserRegistered from '#events/UserRegistered.js';
 
 // Each test has three parts: the earlier events, a call of an aggregate method, and the expected
 // events or the expected error (D-86).
@@ -23,7 +22,9 @@ describe('UserAggregateRoot', () => {
       new UserRegistered({ email: 'a@example.com' }),
     ]);
 
-    expect(() => user.register('b@example.com')).toThrow(DomainRuleError);
+    expect(() => user.register('b@example.com')).toThrow(
+      expect.objectContaining({ code: 'DOMAIN_RULE' }),
+    );
   });
 
   it('records UserEmailChanged for a new email address', () => {
@@ -51,6 +52,8 @@ describe('UserAggregateRoot', () => {
   it('refuses to change the email address of an unknown user', () => {
     const user = UserAggregateRoot.fromHistory(ulid(), []);
 
-    expect(() => user.changeEmail('a@example.com')).toThrow(NotFoundError);
+    expect(() => user.changeEmail('a@example.com')).toThrow(
+      expect.objectContaining({ code: 'NOT_FOUND' }),
+    );
   });
 });

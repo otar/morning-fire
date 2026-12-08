@@ -1,7 +1,6 @@
 // The read-model class of the users (D-60). One named instance, 'global', keeps all users (D-62).
 import { DurableObject } from 'cloudflare:workers';
 import { runMigrations } from 'durable-migrations';
-import { migrations } from './UsersReadModel.migrations.js';
 
 /** @typedef {{ ulid: string, email: string }} User */
 
@@ -10,17 +9,28 @@ export class UsersReadModel extends DurableObject {
     super(ctx, env);
     // Do not catch an error from runMigrations(). Then no request gets the old schema (D-63).
     ctx.blockConcurrencyWhile(async () => {
-      runMigrations(ctx.storage, migrations);
+      // The migrations of UsersReadModel (D-64). Add a new migration only at the end. Do not
+      // change, move, or remove a deployed migration. AGENTS.md gives all rules of
+      // durable-migrations.
+      runMigrations(ctx.storage, {
+        create_users: `
+          CREATE TABLE users (
+            ulid    TEXT PRIMARY KEY,
+            email   TEXT NOT NULL,
+            version INTEGER NOT NULL
+          );
+        `,
+      });
     });
   }
 
-  // Writes a user for UsersProjection. The version guard keeps the row if an event comes again, or
-  // if an older event comes (D-56).
+  // Adds or updates a user for UsersProjection. The version guard keeps the row if an event comes
+  // again, or if an older event comes (D-56).
   /**
    * @param {{ ulid: string, email: string, version: number }} user
    * @returns {void}
    */
-  putUser({ ulid, email, version }) {
+  addUser({ ulid, email, version }) {
     this.ctx.storage.sql.exec(
       `INSERT INTO users (ulid, email, version) VALUES (?, ?, ?)
        ON CONFLICT (ulid) DO UPDATE SET email = excluded.email, version = excluded.version

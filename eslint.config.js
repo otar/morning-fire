@@ -53,9 +53,10 @@ export default defineConfig([
       'prefer-object-has-own': 'error',
       // Two migrations with the same name: JavaScript keeps only the last one (D-83).
       'no-dupe-keys': 'error',
-      // Sorted object keys in a migrations object change the order of the migrations (D-83).
+      // Sorted object keys in the object literal of the migrations change the order of the migrations (D-83).
       'sort-keys': 'off',
       // The kit uses the classic zod API (D-32) and the Workers Vitest plugin (D-16). This rule blocks each import from zod/* and from @cloudflare/vitest-pool-workers (D-84).
+      // The rule also blocks each import that starts with ../ and each import of the form ./folder/file.js. Use an import alias of the field "imports" of package.json for a file of another folder (D-127).
       'no-restricted-imports': [
         'error',
         {
@@ -64,6 +65,11 @@ export default defineConfig([
             {
               group: ['@cloudflare/vitest-pool-workers', '@cloudflare/vitest-pool-workers/*'],
               message: 'Use @cloudflare/vitest-plugin (D-16).',
+            },
+            {
+              group: ['..', '../', '../*', './*/*'],
+              message:
+                'Use an import alias, for example "#events/UserRegistered.js". Use "./" only for a file in the same folder (D-127).',
             },
           ],
         },

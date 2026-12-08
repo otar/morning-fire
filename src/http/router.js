@@ -1,15 +1,14 @@
 // The configuration of the routers (D-40). This file contains no route. The API routes are in
 // routes/api.js, and the web routes are in routes/web.js (D-47).
-import { ConcurrencyError } from 'durable-events';
+import { ConcurrencyError, ConsumerError } from 'durable-events';
 import { Router } from 'itty-router';
 import { ZodError } from 'zod';
-import { DomainRuleError, NotFoundError } from '../lib/errors.js';
-import { escapeHtml, htmlPage } from '../lib/html.js';
-import { errorFields } from '../lib/log.js';
-import { apiRoutes } from './routes/api.js';
-import { webRoutes } from './routes/web.js';
+import { apiRoutes } from '#http/routes/api.js';
+import { webRoutes } from '#http/routes/web.js';
+import { html, htmlPage } from '#lib/html.js';
 
 const TITLES = {
+  202: 'Accepted',
   400: 'Bad Request',
   404: 'Not Found',
   409: 'Conflict',
@@ -31,12 +30,6 @@ function describeError(error) {
       extra: { errors: error.issues.map(({ path, code, message }) => ({ path, code, message })) },
     };
   }
-  if (error instanceof NotFoundError) {
-    return { status: 404, code: 'NOT_FOUND', detail: error.message };
-  }
-  if (error instanceof DomainRuleError) {
-    return { status: 409, code: 'DOMAIN_RULE', detail: error.message };
-  }
   if (error instanceof ConcurrencyError) {
     return {
       status: 409,
@@ -45,6 +38,11 @@ function describeError(error) {
     };
   }
   switch (error?.code) {
+    // The two error codes of the kit (D-41). The detail is the text of the error.
+    case 'NOT_FOUND':
+      return { status: 404, code: 'NOT_FOUND', detail: error.message };
+    case 'DOMAIN_RULE':
+      return { status: 409, code: 'DOMAIN_RULE', detail: error.message };
     case 'INVALID_ULID':
     case 'AGGREGATE_TYPE_MISMATCH':
       return { status: 404, code: 'NOT_FOUND', detail: 'The resource does not exist.' };
@@ -53,7 +51,12 @@ function describeError(error) {
     case 'PAYLOAD_TOO_LARGE':
       return { status: 413, code: 'PAYLOAD_TOO_LARGE', detail: 'The request is too large.' };
   }
-  console.error({ message: 'request failed', error: errorFields(error) });
+  // JSON.stringify() of an Error gives "{}". With the list of the fields, the log line contains
+  // these fields of the error and of each cause (D-72).
+  console.error({
+    message: 'request failed',
+    error: JSON.parse(JSON.stringify(error ?? null, ['name', 'message', 'code', 'stack', 'cause'])),
+  });
   return { status: 500, code: 'INTERNAL', detail: 'An internal error occurred.' };
 }
 
@@ -70,8 +73,19 @@ export function notFound() {
   return problem(404, 'NOT_FOUND', 'No route handles this request.');
 }
 
-// Changes an error into a problem response for the API router (D-42, D-43).
+// Writes a ConsumerError to the log, without payloads (D-44, D-72).
+function logConsumerError(error) {
+  console.error({ message: 'consumer failed', error: error.toJSON() });
+}
+
+// Changes an error into a problem response for the API router (D-42, D-43). After a ConsumerError,
+// the event store contains the events. Thus the response is not a problem response. It gets status
+// 202 and the ULID of the aggregate (D-44).
 export function toProblem(error) {
+  if (error instanceof ConsumerError) {
+    logConsumerError(error);
+    return Response.json({ ulid: error.aggregateUlid }, { status: 202 });
+  }
   const { status, code, detail, extra } = describeError(error);
   return problem(status, code, detail, extra);
 }
@@ -79,7 +93,12 @@ export function toProblem(error) {
 // Returns an error page: a small HTML page with the status (D-42).
 function errorPage(status, detail) {
   const title = `${status} ${TITLES[status]}`;
-  return htmlPage(title, `<h1>${escapeHtml(title)}</h1>\n    <p>${escapeHtml(detail)}</p>`, status);
+  return htmlPage(
+    title,
+    html`<h1>${title}</h1>
+      <p>${detail}</p>`,
+    status,
+  );
 }
 
 // Returns the 404 error page for a request that no web route handles (D-40).
@@ -87,13 +106,19 @@ function notFoundPage() {
   return errorPage(404, 'No route handles this request.');
 }
 
-// Changes an error into an error page for the web router (D-42, D-43).
+// Changes an error into an error page for the web router (D-42, D-43). After a ConsumerError, the
+// page gets status 202 (D-44).
 export function toErrorPage(error) {
+  if (error instanceof ConsumerError) {
+    logConsumerError(error);
+    return errorPage(202, 'The change is stored. A later step failed.');
+  }
   const { status, detail } = describeError(error);
   return errorPage(status, detail);
 }
 
-// The API router: the routes under /api. Each error gets a problem response (D-40).
+// The API router: the routes under /api. Each error gets a problem response. A ConsumerError gets
+// status 202 with the body { ulid } (D-40, D-44).
 const apiRouter = Router({
   base: '/api',
   catch: toProblem,
@@ -102,8 +127,9 @@ const apiRouter = Router({
 });
 apiRoutes(apiRouter);
 
-// The web router: each other path. Each error gets an error page (D-40). A file in public/ comes
-// before the Worker. Thus the web router gets only the paths that match no file (D-78).
+// The web router: each other path. Each error gets an error page. A ConsumerError gets a page of
+// the same form with status 202 (D-40, D-44). A file in public/ comes before the Worker. Thus the
+// web router gets only the paths that match no file (D-78).
 const webRouter = Router({
   catch: toErrorPage,
   // Router has no default 404. Without this function, the response gets status 500.

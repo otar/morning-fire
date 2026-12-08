@@ -1,9 +1,9 @@
 import { Zeg } from '@otar/zeg';
 import { testEvent } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import SendWelcomeEmail from '../../../src/commands/SendWelcomeEmail.js';
-import WelcomeEmailReactor from '../../../src/consumers/reactors/WelcomeEmailReactor.js';
-import UserRegistered from '../../../src/events/UserRegistered.js';
+import SendWelcomeEmail from '#commands/SendWelcomeEmail.js';
+import WelcomeEmailReactor from '#consumers/reactors/WelcomeEmailReactor.js';
+import UserRegistered from '#events/UserRegistered.js';
 
 describe('WelcomeEmailReactor', () => {
   it('dispatches SendWelcomeEmail with the event ULID as the idempotency key', async () => {
