@@ -5,10 +5,10 @@
 import { command, query } from '@otar/zeg';
 import { ulid } from 'durable-events';
 import { z } from 'zod';
-import ChangeUserEmail from '#commands/ChangeUserEmail.js';
-import RegisterUser from '#commands/RegisterUser.js';
-import GetUser from '#queries/GetUser.js';
-import ListUsers from '#queries/ListUsers.js';
+import ChangeUserEmail from '#/commands/ChangeUserEmail.js';
+import RegisterUser from '#/commands/RegisterUser.js';
+import GetUser from '#/queries/GetUser.js';
+import ListUsers from '#/queries/ListUsers.js';
 
 // Registers a user: POST /api/users (D-45). The controller makes the ULID of the new user (D-34).
 export async function registerUserController(request) {

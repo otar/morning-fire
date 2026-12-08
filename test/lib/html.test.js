@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { html, htmlPage, raw } from '#lib/html.js';
+import { html, htmlPage, raw } from '#/lib/html.js';
 
 describe('the HTML helpers', () => {
   it('escapes each value of html`...`, in text and in an attribute', () => {

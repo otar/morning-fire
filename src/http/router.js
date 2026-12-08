@@ -3,9 +3,9 @@
 import { ConcurrencyError, ConsumerError } from 'durable-events';
 import { Router } from 'itty-router';
 import { ZodError } from 'zod';
-import { apiRoutes } from '#http/routes/api.js';
-import { webRoutes } from '#http/routes/web.js';
-import { html, htmlPage } from '#lib/html.js';
+import { apiRoutes } from '#/http/routes/api.js';
+import { webRoutes } from '#/http/routes/web.js';
+import { html, htmlPage } from '#/lib/html.js';
 
 const TITLES = {
   202: 'Accepted',

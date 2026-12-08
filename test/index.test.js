@@ -2,9 +2,9 @@ import { Zeg } from '@otar/zeg';
 import { exports } from 'cloudflare:workers';
 import { stats } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import { background } from '#middleware/background.js';
-import { logDispatch } from '#middleware/logDispatch.js';
-import { traceDispatch } from '#middleware/traceDispatch.js';
+import { background } from '#/middleware/background.js';
+import { logDispatch } from '#/middleware/logDispatch.js';
+import { traceDispatch } from '#/middleware/traceDispatch.js';
 
 // These globs read the same files as the globs of src/index.js. A test replaces one handler and
 // keeps all other files. Each Zeg() call replaces all middleware functions. Thus the test gives

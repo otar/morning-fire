@@ -1,8 +1,8 @@
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import UserAggregateRoot from '#aggregates/UserAggregateRoot.js';
-import UserEmailChanged from '#events/UserEmailChanged.js';
-import UserRegistered from '#events/UserRegistered.js';
+import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
+import UserEmailChanged from '#/events/UserEmailChanged.js';
+import UserRegistered from '#/events/UserRegistered.js';
 
 // Each test has three parts: the earlier events, a call of an aggregate method, and the expected
 // events or the expected error (D-86).

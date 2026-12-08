@@ -6,7 +6,7 @@ import {
   getUserController,
   listUsersController,
   registerUserController,
-} from '#http/controllers/api/users.js';
+} from '#/http/controllers/api/users.js';
 
 /** @param {import('itty-router').RouterType} router */
 export function apiRoutes(router) {
