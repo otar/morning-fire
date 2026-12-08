@@ -1,4 +1,5 @@
-// The example aggregate: one user (D-52).
+// The example aggregate: one user. Each method returns nothing. The command handler calls save()
+// after the method (D-52).
 import { AggregateRoot } from 'durable-events';
 import UserEmailChanged from '../events/UserEmailChanged.js';
 import UserRegistered from '../events/UserRegistered.js';
@@ -13,18 +14,20 @@ export default class UserAggregateRoot extends AggregateRoot {
     if (this.email !== null) {
       throw new DomainRuleError('The user exists already.');
     }
-    return this.recordThat(new UserRegistered({ email }));
+    this.recordThat(new UserRegistered({ email }));
   }
 
   changeEmail(email) {
-    // Version 0: the event store has no events for this ULID.
+    // The getter `version` of AggregateRoot is 0 if the event store has no events for this ULID.
     if (this.version === 0) {
       throw new NotFoundError('The user does not exist.');
     }
+    // The same email address: the method records nothing. Then save() stores no event, and the
+    // consumers do not run (D-52).
     if (email === this.email) {
-      return this;
+      return;
     }
-    return this.recordThat(new UserEmailChanged({ email }));
+    this.recordThat(new UserEmailChanged({ email }));
   }
 
   // This method is the only place that changes the state. It runs when the aggregate records an

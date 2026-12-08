@@ -6,7 +6,7 @@ This file is for coding agents (D-111). `README.md` is for people (D-110). `CLAU
 
 morning-fire is a starter kit for one Cloudflare Worker in JavaScript (D-01). The kit is a template repository. A project starts as a copy of the kit (D-06).
 
-The kit contains a JSON API under `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature: the aggregate `UserAggregateRoot` and its routes (D-45, D-52).
+The kit contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature: the aggregate `UserAggregateRoot`, its API routes, and its web route (D-45, D-52).
 
 The kit uses Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router (D-02). All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-03, D-80).
 
@@ -36,14 +36,18 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Script:** an npm script in `package.json`, for example `check`.
 - **Shell command:** each other command line, for example `npx wrangler types`.
 - **Check script:** `npm run check` (D-82).
-- **Route:** an HTTP method and a path under `/api`, and the function that itty-router calls for them.
-- **Route helper:** a helper in `src/lib/request.js` for the routes (D-48).
+- **Route:** an HTTP method and a path, and the controller that itty-router calls for them (D-47).
+- **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
+- **Web route:** a route with a path outside `/api`. Its controller returns an HTML page (D-40).
+- **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
+- **Route helper:** a helper in `src/lib/request.js` for the controllers (D-48).
 - **Worker entry:** `src/index.js` (D-120).
 - **Read model:** the data that query handlers read. **Read-model class:** the SQLite Durable Object class that keeps one read model (D-60).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62).
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row (D-56).
-- **Projection:** a consumer that writes a read model. **Reactor:** a consumer that dispatches a follow-up command.
+- **Projection:** a consumer that writes a read model. Its file is in `src/consumers/projections/` (D-124). **Reactor:** a consumer that dispatches a follow-up command. Its file is in `src/consumers/reactors/` (D-124).
 - **Problem response:** a response in the form of RFC 9457, with the content type `application/problem+json` (D-42).
+- **Error page:** a small HTML page with the status of an error. The web router returns it (D-42).
 - **Log line:** one entry in the log. Each log line of the kit code is one JSON object (D-77).
 - **Email address:** the value of the field `email`. The word "email" means a message that a person gets.
 - **Outside effect:** a change outside the event store and the read models, for example an email or a call to a webhook.
@@ -87,7 +91,7 @@ Each library has one job (D-20):
 
 | Library | Job |
 | --- | --- |
-| itty-router | Finds the route for a request under `/api`. |
+| itty-router | Finds the route for a request: an API route under `/api`, or a web route. |
 | zod | Validates the input of a route (D-30). |
 | Zeg | Dispatches each write as a command and each read as a query. |
 | durable-events | Keeps the events of the aggregates, and delivers new events to the consumers. |
@@ -97,20 +101,20 @@ The flow of a write and a read in the example (D-27):
 
 ```text
 POST /api/users
-  -> itty-router -> route function
+  -> itty-router: router.js -> API router -> registerUserController
   -> zod validates the body
+  -> ulid() makes the ULID of the new user (D-34)
   -> command(new RegisterUser({ userUlid, email }))
   -> Zeg middleware: logDispatch, background, traceDispatch
-  -> RegisterUserHandler: UserAggregateRoot.start(userUlid).register(email).save()
-       (a repeated ULID: D-36)
+  -> RegisterUserHandler: UserAggregateRoot.start(userUlid), then register(email), then save()
        -> EventStore (Durable Object of durable-events) stores UserRegistered
        -> the consumers run in the same request:
-            10-UsersProjection      -> UsersReadModel (Durable Object with durable-migrations)
-            50-WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
+            projections/UsersProjection   -> UsersReadModel (Durable Object with durable-migrations)
+            reactors/WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
   -> 201 { "ulid": "..." }
 
 GET /api/users/:ulid
-  -> itty-router -> route function
+  -> itty-router: router.js -> API router -> getUserController
   -> pathUlid(): the isUlid() check of the path ULID (D-35)
   -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
   -> 200 { "ulid": "...", "email": "..." }
@@ -128,7 +132,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Give `Zeg()` the glob output without the option `import`: `import.meta.glob('./commands/*.js', { eager: true })` (fact 3).
 - Give `setupDurableEvents()` the default exports: `import.meta.glob('./events/*.js', { eager: true, import: 'default' })` (fact 3).
 - In `src/`, call `Zeg()` and `setupDurableEvents()` only in the Worker entry (D-120, D-126).
-- In `fetch()`, give only the request to the router (D-26).
+- In `fetch()`, give only the request to the main router of `src/http/router.js` (D-26, D-40).
 - Export each Durable Object class by name from the Worker entry (D-61).
 - For each Durable Object class, add an entry to `exports` and to `durable_objects.bindings` of `wrangler.jsonc` (D-61).
 - Do not add the field `migrations` to `wrangler.jsonc`. The kit declares the Durable Object classes with `exports` (D-61).
@@ -137,49 +141,57 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 
 #### Folders and globs
 
-- Keep the folders flat, with one folder for each kind of file (D-120).
-- Use a glob only for the top level of its folder (`*.js`). Do not put a file in a subfolder of a glob folder (D-123).
+- Keep one folder for each kind of file. `src/http/` and `src/consumers/` have one subfolder for each kind (D-120).
+- The glob folders are `src/commands/`, `src/queries/`, `src/events/`, `src/consumers/projections/`, and `src/consumers/reactors/` (D-123).
+- Use a glob only for the top level of its glob folder (`*.js`). Do not put a file in a subfolder of a glob folder (D-123).
+- Keep the two patterns of the consumer glob in the Worker entry: `./consumers/projections/*.js` and `./consumers/reactors/*.js` (D-123).
+- Put each projection in `src/consumers/projections/` and each reactor in `src/consumers/reactors/` (D-124). Do not put a file directly in `src/consumers/`. No glob reads it (D-123).
 - Put only pairs in `src/commands/` and `src/queries/`: `X.js` and `XHandler.js` (D-121).
-- Put the helpers and the shared zod schemas in `src/lib/`. Put the route helpers in `src/lib/request.js` (D-48, D-121).
+- Put the helpers and the shared zod schemas in `src/lib/`. Put the route helpers in `src/lib/request.js`, and the HTML helpers in `src/lib/html.js` (D-48, D-121).
 - Put the Zeg middleware functions in `src/middleware/` (D-70).
 - If the project keeps no pair in `src/commands/` or `src/queries/`, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
 - When the project gets the first pair of a kind, add the option of that kind to `Zeg()` again (D-122).
 
 #### Routes
 
-- Put only the router, the routes, and the problem responses in `src/http/` (D-121).
-- Add each route to the list of routes in `src/http/router.js` (D-47).
-- Put the route functions of one aggregate type in one file, for example `src/http/users.js` (D-47).
-- If two routes can match the same path, register the route with the fixed path first. itty-router calls the first route that matches (D-47).
+- Put only the routers, the routes, the controllers, the problem responses, and the error pages in `src/http/` (D-121).
+- Do not add a route to `src/http/router.js`. This file contains only the configuration of the routers (D-40).
+- Add each API route to `apiRoutes()` in `src/http/routes/api.js`. Add each web route to `webRoutes()` in `src/http/routes/web.js` (D-40, D-47).
+- In `apiRoutes()`, write the path without `/api`, for example `router.post('/users', registerUserController)`. The API router has the base path `/api` (D-40).
+- Put each API controller in `src/http/controllers/api/`. Put each web controller in `src/http/controllers/web/` (D-47).
+- Put the controllers of one aggregate type and one kind in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` (D-47).
+- Name a controller with the name of its message in lower camel case and `Controller`, for example `registerUserController` (D-47, D-50). Use this rule for the API controllers and for the web controllers. The folder shows the kind (D-47).
+- If two routes of one list can match the same path, register the route with the fixed path first. itty-router calls the first route that matches (D-47).
+- Do not give a web route the path of a file in `public/`, for example `/`. A file in `public/` comes before the Worker (D-45, D-78).
 - Put only ULIDs in a path. Put each other value in the query string or in the body (D-35). Validate this value with zod (D-30).
 - For a lookup by a field, use a list route with the field in the query string (D-35, D-46). An example is `GET /api/users?email=...` in step 3 of [Add a route](#add-a-route).
-- If two list queries use one path, select the query in the route from the validated query string (D-46). See [Add a route](#add-a-route).
-- In each route, do these steps in this order (D-48):
+- If two list queries use one path, select the query in the controller from the validated query string (D-46). See [Add a route](#add-a-route).
+- In each controller, do these steps in this order (D-48):
   1. If the path has a ULID, get it with `pathUlid()`. The path has no other values (D-35).
-  2. If the route has a body, validate it with `readBody()` (D-37). If the route has a query string, validate it with `schema.parse(request.query)` (D-30).
+  2. If the route has a body, validate it with `readBody()` and an inline `z.object()` (D-30, D-37). If the route has a query string, validate it with an inline `z.object()` and `.parse(request.query)` (D-30).
   3. Make the message with `new`. Put all request data that the handler needs into the message (D-26, D-33).
   4. For a write, call `runCommand()`. For a read, call `query()` (D-48).
-  5. Return the response. If `runCommand()` returns `false`, return status 202 and the normal body (D-44).
-- Do not load an aggregate in a route (D-21).
-- Do not read a read model in a route (D-21).
+  5. Return the response. An API controller returns JSON. A web controller returns an HTML page from `htmlPage()` of `src/lib/html.js`, and escapes each value with `escapeHtml()` (D-48). If `runCommand()` returns `false`, return status 202 and the normal body (D-44).
+- Do not load an aggregate in a controller (D-21).
+- Do not read a read model in a controller (D-21).
 - For a write route that makes no new aggregate (a `PUT` route, a `POST` route for an action, or a `DELETE` route), return status 204 without a body. After a `ConsumerError`, return status 202 without a body (D-49).
-- Give each route its own zod schema for the body and for the query string (D-30).
-- For a create route, get the ULID of the new aggregate from the body. If the body has no ULID, call `ulid()` of durable-events (D-34).
-- Validate a ULID in a body with `ulidSchema` of `src/lib/schemas.js`. A ULID that is not valid then gets status 400 (D-34).
+- Give each controller its own zod schema for the body and for the query string. Write the `z.object()` inline, in the controller function (D-30). In the `z.object()`, you can use the shared zod schemas of `src/lib/schemas.js`, for example `emailSchema` (D-30, D-121).
+- For a create route, make the ULID of the new aggregate in the controller with `ulid()` of durable-events. Do not get the ULID from the body (D-34).
 - For a create route, return status 201 and the ULID (D-34).
-- For a repeated create request with the same ULID and the same data, return status 201 again (D-36).
+- The kit has no protection against a repeated create request. A repeated request makes a second aggregate. If a project needs this protection, ask the person (D-36).
+- Validate a ULID in a body or in a query string with `ulidSchema` of `src/lib/schemas.js`. A ULID that is not valid then gets status 400 (D-35).
 
 #### Errors and log lines
 
 - If a command or a query does not find its aggregate or its row, throw a `NotFoundError` (D-41).
 - If a rule of the domain does not permit a command, throw a `DomainRuleError` (D-41).
-- In a route or a handler, throw the error. `toProblem()` in the option `catch` of the router changes each error into a problem response (D-40, D-42).
-- If you add an error class, add it to `toProblem()` (D-43).
+- In a controller or a handler, throw the error. `toProblem()` in the option `catch` of the API router changes each error into a problem response. `toErrorPage()` in the option `catch` of the web router changes each error into an error page (D-40, D-42).
+- If you add an error class, add a branch for it to `describeError()` in `src/http/router.js` (D-43). If `TITLES` in the same file has no entry for its status, add the status and its HTTP status text. Then the problem response and the error page get the status.
 - If you add an error class, add it to D-41 and to the table of D-43 in `docs/decisions.md` (D-41, D-43).
 - If you add an error class, add it to the table of the section "Status of each error" of `README.md` (D-110).
-- If you add an error class, add its test to `test/http/problem.test.js` (D-86).
+- If you add an error class, add its test to `test/http/router.test.js` (D-86).
 - For status 500, do not put the text of the error into `detail` (D-43).
-- In a request, write an error to the log only in the route: in `runCommand()` or in `toProblem()` (D-72).
+- In a request, write an error to the log only in the route: in `runCommand()`, in `toProblem()`, or in `toErrorPage()` (D-72).
 - Also write an error to the log in the `background` middleware and in the reactor of [Add a consumer](#add-a-consumer) (D-72).
 - Write each log line as one JSON object with `console.log()`, `console.warn()`, or `console.error()` (D-77).
 - Give each log line the field `message`, as the log lines of the kit do (D-77).
@@ -188,17 +200,18 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 
 #### Authentication
 
-- The kit has no authentication of end users (D-05). If a project adds authentication, put it into the route (D-114).
-- In the route, before you make the message, make sure that the request is authenticated (D-114).
+- The kit has no authentication of end users (D-05). If a project adds authentication, put it into the controller (D-114).
+- In the controller, before you make the message, make sure that the request is authenticated (D-114).
 - Then put the ID of the end user into the message (D-114). A handler gets no request (D-26).
 
 #### zod and itty-router
 
 - Import zod only with the classic API: `import { z } from 'zod'` (D-32).
-- Validate input only in the routes. Messages and events have no zod schema (D-30, D-51).
+- Validate input only in the controllers. Messages and events have no zod schema (D-30, D-51).
 - For a ULID in a path, use `pathUlid()`, not zod. A `ZodError` gets status 400, but a path ULID that is not valid gets status 404 (D-35).
-- Use the export `Router` of itty-router 5, with the base path `/api` (D-40).
-- Keep the options `catch` and `finally` of the router. `Router` has no default 404 (D-40).
+- Use the export `Router` of itty-router 5. Keep the base path `/api` of the API router (D-40).
+- Keep the main router. It sends each request under `/api` to the API router, and each other request to the web router (D-40).
+- Keep the options `catch` and `finally` of the API router and of the web router. `Router` has no default 404 (D-40).
 
 #### Commands and queries
 
@@ -213,7 +226,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Give the parameter `message` of `handle(message)` the JSDoc type of its message class (D-39).
 - In a handler, import `env` from `'cloudflare:workers'` for the bindings (D-26).
 - Do not call `command()` or `query()` in a handler (D-25).
-- In a command handler, load or start one aggregate. Call one method of the aggregate. Then call `save()` (D-22).
+- In a command handler, load or start one aggregate. Call one method of the aggregate. Then call `save()` in a separate statement, for example `await user.save();` (D-22, D-52).
 - For `forget()`, see [Erase personal data](#erase-personal-data) (D-22).
 - Return nothing from a command handler (D-29).
 - To change a second aggregate, let a reactor dispatch a second command (D-22, D-24).
@@ -224,7 +237,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Return only plain JSON values from a query handler (D-65).
 - If a query handler for one row finds no row, throw a `NotFoundError` (D-41).
 - For a list query, return the rows in ULID order, with `limit` (20 by default, 100 at most), `after`, and `next` (D-46).
-- For a list query, validate `limit` and `after` in the route. Also give the default of `limit` in the route. The handler and the RPC method use the values of the message (D-30, D-46).
+- For a list query, validate `limit` and `after` in the controller. Also give the default of `limit` in the controller. The handler and the RPC method use the values of the message (D-30, D-46).
 - If the loss of the work after an error is not acceptable, do not use a background command (D-71).
 
 #### Aggregates
@@ -232,11 +245,12 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Name an aggregate class with a noun and `AggregateRoot`, for example `UserAggregateRoot` (D-50).
 - Make the class extend `AggregateRoot` (D-125).
 - Make the class the default export of its file in `src/aggregates/` (D-125).
+- Make each aggregate method return nothing. The command handler calls `save()` in a separate statement (D-22, D-52).
 - In an aggregate method, first make sure that the rules of the domain permit the change (D-52).
-- If a method needs a stored aggregate and the version is 0, throw a `NotFoundError` (D-52).
+- If a method needs a stored aggregate and the getter `version` is 0, throw a `NotFoundError` (D-52). The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
 - If a state of the aggregate forbids the method, throw a `DomainRuleError` (D-41, D-52).
-- If the method makes no change, return `this` and record nothing (D-52).
-- Then call `recordThat()`. Return the aggregate (D-52).
+- If the method makes no change, return at once with `return;`. Record nothing (D-52).
+- Then call `recordThat()` (D-52).
 - Change the state only in `applyEvents()`. Keep `applyEvents()` synchronous (D-125).
 - In `applyEvents()`, use `switch (true)` with `instanceof` cases (D-80, D-125).
 - Do not use these names for a field of an aggregate: `ulid`, `version`, `unsavedEvents`, `recordThat`, `save`, and `withMetadata` (D-125).
@@ -258,8 +272,12 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 
 #### Consumers
 
-- Name a consumer file with two digits, a hyphen, and a name, for example `10-UsersProjection.js` (D-50).
-- Give a projection a lower number than a reactor (D-124).
+- Name a projection with a noun and `Projection`, for example `UsersProjection.js`. Put the file in `src/consumers/projections/` (D-50, D-124).
+- Name a reactor with a noun and `Reactor`, for example `WelcomeEmailReactor.js`. Put the file in `src/consumers/reactors/` (D-50, D-124).
+- Do not put a number in the file name of a consumer. The folder of a consumer sets its order (D-50, D-124).
+- Do not make a consumer depend on another consumer in the same folder (D-124).
+- In a projection, write only the read model of the projection (D-124).
+- In a reactor, use only the event. Do not read a read model (D-124).
 - Make the class extend `EventConsumer` (D-80).
 - Make the class the default export of its file (D-80).
 - Give the parameter `event` of `handle(event)` the JSDoc type `import('durable-events').Recorded` (D-80).
@@ -270,6 +288,11 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Never dispatch a background command in a consumer (D-59, D-71).
 - If a follow-up command saves a new aggregate, obey the recipe [Add a consumer](#add-a-consumer) (D-59).
 - Give a method `forget()` to each consumer that keeps data of an aggregate type that the project erases with `forget()` (D-73). See [Erase personal data](#erase-personal-data).
+
+The durable-events README puts numbers in the file names of the consumers. The kit does not use these numbers (D-124). The reason:
+
+- durable-events sorts the paths of the consumer glob by character code. The path `./consumers/projections/` comes before the path `./consumers/reactors/`. Thus each projection runs before each reactor.
+- In one folder, the consumers run in the order of their file names. A projection writes only its own read model, and a reactor uses only the event. Thus a consumer does not need another consumer of the same folder before it.
 
 #### Read-model classes and migrations
 
@@ -300,6 +323,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 
 - If you add, change, or remove a route, change the API table in `public/index.html` (D-78).
 - If you add, change, or remove a route, change the section API of `README.md` (D-110).
+- Obey these two rules for an API route and for a web route (D-45, D-78, D-110).
 - If a route changes the body of a response that exists, change the column Success of that route (D-78, D-110). This column is in `public/index.html` and in the section API of `README.md`.
 - If a change makes a request or a response in `README.md` false, change it. Examples are in the sections Quick start and Architecture (D-110, D-116).
 
@@ -312,10 +336,11 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
   | Layer | File | Method |
   | --- | --- | --- |
   | Aggregate | `test/aggregates/<Aggregate>.test.js` | `fromHistory()`, then a method, then `unsavedEvents` |
-  | Consumer | `test/consumers/<NN-Name>.test.js` | `testEvent()`, then `handle()` |
+  | Consumer | `test/consumers/projections/<Name>.test.js` or `test/consumers/reactors/<Name>.test.js` | `testEvent()`, then `handle()` |
   | Read-model class | `test/read-models/<Class>.test.js` | A new instance for each test. The rows of `_migrations` agree with the migrations file. Each RPC method has a test. |
-  | Route | `test/http/<file>.test.js` | `exports.default.fetch()` from `'cloudflare:workers'` |
-  | Problem response | `test/http/problem.test.js` | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response |
+  | Route | `test/http/controllers/api/<file>.test.js` or `test/http/controllers/web/<file>.test.js` | `exports.default.fetch()` from `'cloudflare:workers'` |
+  | Problem response | `test/http/router.test.js` | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response |
+  | Error page | `test/http/router.test.js` | `toErrorPage()` with a fake error, then the status, the content type, and the text of the page |
   | Cron | `test/index.test.js` | `exports.default.scheduled()` from `'cloudflare:workers'` |
 
 - If the project has no cron trigger, remove the cron test (D-79).
@@ -325,7 +350,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - In a read-model test, get a new instance for each test with `getByName(ulid())` (D-86).
 - In a read-model test, compare the number of rows in `_migrations` with the number of migrations (D-86).
 - If a test writes to the instance `'global'`, use keys that only this test uses, for example new ULIDs. All tests of one file share the storage (D-89).
-- For each error of the table of D-43, keep a test in `test/http/problem.test.js` (D-86).
+- For each error of the table of D-43, keep a test in `test/http/router.test.js` (D-86).
 - If a test file calls `Zeg()`, put the tests that use the real handlers before this call (D-89).
 - Do not use `vi.resetModules()` (D-89).
 - If TypeScript refuses a JSDoc cast, cast first to `unknown`, as the cron test does (D-86).
@@ -400,7 +425,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    `src/commands/ChangeUserName.js`:
 
    ```js
-   // The command to change the name of a user. The route validated the fields (D-30).
+   // The command to change the name of a user. The controller validated the fields (D-30).
    export default class ChangeUserName {
      /** @param {{ userUlid: string, name: string }} fields */
      constructor({ userUlid, name }) {
@@ -410,7 +435,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate. Call one method of the aggregate. Then call `save()` (D-22).
+4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate. Call one method of the aggregate. Then call `save()` in a separate statement (D-22, D-52).
 
    `src/commands/ChangeUserNameHandler.js`:
 
@@ -423,21 +448,23 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
      /** @param {import('./ChangeUserName.js').default} message */
      async handle({ userUlid, name }) {
        const user = await UserAggregateRoot.load(userUlid);
-       await user.changeName(name).save();
+       user.changeName(name);
+       await user.save();
      }
    }
    ```
 
-5. Add the method of the command to the aggregate class. In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
-   - If the method needs a stored aggregate and the version is 0, throw a `NotFoundError` (D-52).
+5. Add the method of the command to the aggregate class. The method returns nothing (D-52). In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
+   - If the method needs a stored aggregate and the getter `version` is 0, throw a `NotFoundError` (D-52).
    - If a state of the aggregate forbids the method, throw a `DomainRuleError` (D-41, D-52).
-   - If the method makes no change, return `this` and record nothing (D-52).
-   - Then call `recordThat()`. Return the aggregate (D-52).
+   - If the method makes no change, return at once and record nothing (D-52).
+   - Then call `recordThat()`. Return nothing (D-52).
 
    `src/aggregates/UserAggregateRoot.js`, with the parts of [Add an event](#add-an-event) and the new method `changeName()`:
 
    ```js
-   // The example aggregate: one user (D-52).
+   // The example aggregate: one user. Each method returns nothing. The command handler calls save()
+   // after the method (D-52).
    import { AggregateRoot } from 'durable-events';
    import UserEmailChanged from '../events/UserEmailChanged.js';
    import UserNameChanged from '../events/UserNameChanged.js';
@@ -454,29 +481,32 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
        if (this.email !== null) {
          throw new DomainRuleError('The user exists already.');
        }
-       return this.recordThat(new UserRegistered({ email }));
+       this.recordThat(new UserRegistered({ email }));
      }
 
      changeEmail(email) {
-       // Version 0: the event store has no events for this ULID.
+       // The getter `version` of AggregateRoot is 0 if the event store has no events for this ULID.
        if (this.version === 0) {
          throw new NotFoundError('The user does not exist.');
        }
+       // The same email address: the method records nothing. Then save() stores no event, and the
+       // consumers do not run (D-52).
        if (email === this.email) {
-         return this;
+         return;
        }
-       return this.recordThat(new UserEmailChanged({ email }));
+       this.recordThat(new UserEmailChanged({ email }));
      }
 
      changeName(name) {
-       // Version 0: the event store has no events for this ULID.
+       // The getter `version` of AggregateRoot is 0 if the event store has no events for this ULID.
        if (this.version === 0) {
          throw new NotFoundError('The user does not exist.');
        }
+       // The same name: the method records nothing. Then save() stores no event (D-52).
        if (name === this.name) {
-         return this;
+         return;
        }
-       return this.recordThat(new UserNameChanged({ name }));
+       this.recordThat(new UserNameChanged({ name }));
      }
 
      // This method is the only place that changes the state. It runs when the aggregate records an
@@ -540,14 +570,14 @@ For an outside effect, for example an email, write a command handler that uses n
 
 #### Create an aggregate
 
-The handler of a command that makes a new aggregate calls `start()`, not `load()` (D-22). A repeated create request with the same ULID and the same data succeeds again (D-36). The kit code of the user is the example: `RegisterUser`, `RegisterUserHandler`, and the method `register()`. The code of this part is a copy of this kit code. Thus the code stays in this file after [Remove the example](#remove-the-example) (D-112).
+The handler of a command that makes a new aggregate calls `start()`, not `load()` (D-22). The controller makes the ULID of the new aggregate (D-34). The kit has no protection against a repeated create request. A repeated create request makes a second aggregate with a new ULID (D-36). The kit code of the user is the example: `RegisterUser`, `RegisterUserHandler`, and the method `register()`. The code of this part is a copy of this kit code. Thus the code stays in this file after [Remove the example](#remove-the-example) (D-112).
 
 1. Make the message class. Give it the ULID of the new aggregate and the data of the aggregate (D-33, D-34).
 
    `src/commands/RegisterUser.js`:
 
    ```js
-   // The command to register a new user. The route validated the fields (D-30).
+   // The command to register a new user. The controller validated the fields (D-30).
    export default class RegisterUser {
      /** @param {{ userUlid: string, email: string }} fields */
      constructor({ userUlid, email }) {
@@ -557,45 +587,27 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    }
    ```
 
-2. Make the handler class. Call `start()`. Then call the method of the aggregate. Then call `save()` (D-22).
-3. If `save()` throws a `ConcurrencyError`, load the aggregate. This error shows that the ULID has events already. If the aggregate has the same data, return. Else throw a `DomainRuleError` (D-36).
-4. If `load()` throws an error with the code `AGGREGATE_TYPE_MISMATCH`, an aggregate of another type has this ULID. Then also throw a `DomainRuleError` (D-36, D-43).
+2. Make the handler class. Call `start()`. Then call the method of the aggregate. Then call `save()` in a separate statement (D-22, D-52).
 
    `src/commands/RegisterUserHandler.js`:
 
    ```js
-   // Starts a user, calls register(), and calls save(). The user records UserRegistered (D-22). A
-   // repeated request with the same ULID and the same email address succeeds again (D-36). The
-   // handler returns nothing (D-29).
-   import { ConcurrencyError } from 'durable-events';
+   // Starts a user, calls register(), and calls save(). The user records UserRegistered (D-22). The
+   // controller makes a new ULID for each request (D-34, D-36). The handler returns nothing (D-29).
    import UserAggregateRoot from '../aggregates/UserAggregateRoot.js';
-   import { DomainRuleError } from '../lib/errors.js';
 
    export default class RegisterUserHandler {
      /** @param {import('./RegisterUser.js').default} message */
      async handle({ userUlid, email }) {
-       try {
-         await UserAggregateRoot.start(userUlid).register(email).save();
-       } catch (error) {
-         if (!(error instanceof ConcurrencyError)) {
-           throw error;
-         }
-         // The ULID has events already. If these events are of a user with the same email address, the
-         // handler returns. In all other cases, the handler throws a DomainRuleError (D-36).
-         const user = await UserAggregateRoot.load(userUlid).catch((cause) => {
-           if (cause.code === 'AGGREGATE_TYPE_MISMATCH') {
-             return null;
-           }
-           throw cause;
-         });
-         if (user?.email !== email) {
-           throw new DomainRuleError('Another resource has this ULID.');
-         }
-       }
+       const user = UserAggregateRoot.start(userUlid);
+       user.register(email);
+       await user.save();
      }
    }
    ```
 
+3. Do not add retry code to the handler. The handler only calls `start()`, the method of the aggregate, and `save()` (D-36).
+4. If the project must not make a second aggregate for a repeated create request, ask the person (D-36). The durable-events README gives a pattern for this case in the section "A create request that comes again". ([README][de-create], [GitHub][de-create-gh])
 5. In the method of the aggregate, throw a `DomainRuleError` for a second call on a stored aggregate (D-41, D-52). The method `register()` in step 5 of [Add a command](#add-a-command) is the example.
 6. In the aggregate test, add a test for a new aggregate and a test for a second call (D-86).
 
@@ -621,7 +633,7 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    });
    ```
 
-7. To add the create route, do the part [Create an aggregate with a route](#create-an-aggregate-with-a-route). Its route tests send the repeated create request (D-86).
+7. To add the create route, do the part [Create an aggregate with a route](#create-an-aggregate-with-a-route). Its controller makes the ULID of the new aggregate (D-34). Its route tests send the create request through the Worker (D-86).
 
 ### Add a query
 
@@ -749,12 +761,17 @@ An event records one change of an aggregate. The class name and the fields are s
 
 ### Add a consumer
 
-A consumer gets the new events of all aggregates. A projection writes a read model, and a reactor dispatches a follow-up command (D-24). The example adds the reactor `60-WorkspaceReactor`. It opens one workspace for each new user.
+A consumer gets the new events of all aggregates. A projection writes a read model, and a reactor dispatches a follow-up command (D-24). The example adds the reactor `WorkspaceReactor`. It opens one workspace for each new user.
 
 The follow-up command saves a new aggregate. Thus the reactor and the handler obey the durable-events pattern "A reactor that makes a new aggregate" (D-59).
 
-1. Give the file a name with two digits, a hyphen, and a name (D-50). Give a projection a lower number than a reactor (D-124).
-2. For a projection, do the recipe [Add a read-model class](#add-a-read-model-class) now. That recipe makes the projection `20-WorkspacesProjection` and its test. Its test replaces the consumer test of step 8. Do not make the consumer file in this recipe. Then do only steps 9 to 13 of this recipe.
+1. Give the consumer a name and a folder (D-50, D-124):
+   - For a projection, use a noun and `Projection`, for example `WorkspacesProjection.js`. Put the file in `src/consumers/projections/`.
+   - For a reactor, use a noun and `Reactor`, for example `WorkspaceReactor.js`. Put the file in `src/consumers/reactors/`.
+   - Do not put a number in the file name. The folder sets the order: each projection runs before each reactor (D-124).
+   - Do not make the consumer depend on another consumer in the same folder (D-124).
+   - Do not put the file directly in `src/consumers/`. The consumer glob of the Worker entry reads only the two folders (D-123).
+2. For a projection, do the recipe [Add a read-model class](#add-a-read-model-class) now. That recipe makes the projection `WorkspacesProjection` in `src/consumers/projections/`, and its test. Its test replaces the consumer test of step 8. Do not make the consumer file in this recipe. Then do only steps 9 to 13 of this recipe.
 3. For a reactor that makes a new aggregate, add the event and the aggregate class of the new aggregate. `WorkspaceAggregateRoot` is also the example of a first aggregate class.
 
    `src/events/WorkspaceOpened.js`:
@@ -773,7 +790,8 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    `src/aggregates/WorkspaceAggregateRoot.js`:
 
    ```js
-   // A workspace. 60-WorkspaceReactor opens one workspace for each new user (D-59).
+   // A workspace. WorkspaceReactor opens one workspace for each new user (D-59). Each method returns
+   // nothing. The command handler calls save() after the method (D-52).
    import { AggregateRoot } from 'durable-events';
    import WorkspaceOpened from '../events/WorkspaceOpened.js';
    import { DomainRuleError } from '../lib/errors.js';
@@ -786,7 +804,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
        if (this.ownerUlid !== null) {
          throw new DomainRuleError('The workspace is open already.');
        }
-       return this.recordThat(new WorkspaceOpened({ ownerUlid }));
+       this.recordThat(new WorkspaceOpened({ ownerUlid }));
      }
 
      // This method is the only place that changes the state (D-125).
@@ -807,7 +825,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    `src/commands/OpenWorkspace.js`:
 
    ```js
-   // The command to open the workspace of a new user. 60-WorkspaceReactor dispatches this command
+   // The command to open the workspace of a new user. WorkspaceReactor dispatches this command
    // (D-59).
    export default class OpenWorkspace {
      /** @param {{ workspaceUlid: string, ownerUlid: string }} fields */
@@ -831,7 +849,9 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
      /** @param {import('./OpenWorkspace.js').default} message */
      async handle({ workspaceUlid, ownerUlid }) {
        try {
-         await WorkspaceAggregateRoot.start(workspaceUlid).open(ownerUlid).save();
+         const workspace = WorkspaceAggregateRoot.start(workspaceUlid);
+         workspace.open(ownerUlid);
+         await workspace.save();
        } catch (error) {
          // An earlier delivery opened the workspace already, or forget() erased it after that
          // delivery (D-59).
@@ -844,23 +864,24 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    }
    ```
 
-6. Make the consumer class `src/consumers/<NN-Name>.js`. Obey these rules for a reactor:
+6. Make the reactor class `src/consumers/reactors/<Name>.js` (D-50, D-124). Obey these rules for a reactor:
    - Set `static replay = false` (D-57).
    - If the reactor does not use the event, return at once. The reactor gets the events of all aggregates.
+   - Use only the event. Do not read a read model (D-124).
    - Wait for the command. Never dispatch a background command (D-59, D-71).
    - Give `event.meta.eventUlid` as the idempotency key, or as the ULID of the new aggregate (D-57, D-59).
    - If the command saves a new aggregate, catch its `ConsumerError`. Write `error.toJSON()` to the log. Then return (D-59, D-72).
    - Use the ULID of an event for one new aggregate only. For a second new aggregate, add a second reactor for an event of the first new aggregate (D-59).
 
-   `src/consumers/60-WorkspaceReactor.js`:
+   `src/consumers/reactors/WorkspaceReactor.js`:
 
    ```js
    // Dispatches OpenWorkspace for each new user. The consumer waits for the command (D-59). The
    // pattern is "A reactor that makes a new aggregate" of the durable-events README (D-59).
    import { command } from '@otar/zeg';
    import { ConsumerError, EventConsumer } from 'durable-events';
-   import OpenWorkspace from '../commands/OpenWorkspace.js';
-   import UserRegistered from '../events/UserRegistered.js';
+   import OpenWorkspace from '../../commands/OpenWorkspace.js';
+   import UserRegistered from '../../events/UserRegistered.js';
 
    export default class WorkspaceReactor extends EventConsumer {
      // This reactor changes state. Thus replay() must not run it for the old users (D-57).
@@ -928,18 +949,18 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
 
 8. Add the consumer test (D-86). Give the same event two times to `handle()`. Put the test with the real handlers before the `Zeg()` call (D-89).
 
-   `test/consumers/60-WorkspaceReactor.test.js`:
+   `test/consumers/reactors/WorkspaceReactor.test.js`:
 
    ```js
    import { Zeg } from '@otar/zeg';
    import { testEvent } from 'durable-events';
    import { describe, expect, it } from 'vitest';
-   import WorkspaceAggregateRoot from '../../src/aggregates/WorkspaceAggregateRoot.js';
-   import OpenWorkspace from '../../src/commands/OpenWorkspace.js';
-   import WorkspaceReactor from '../../src/consumers/60-WorkspaceReactor.js';
-   import UserRegistered from '../../src/events/UserRegistered.js';
+   import WorkspaceAggregateRoot from '../../../src/aggregates/WorkspaceAggregateRoot.js';
+   import OpenWorkspace from '../../../src/commands/OpenWorkspace.js';
+   import WorkspaceReactor from '../../../src/consumers/reactors/WorkspaceReactor.js';
+   import UserRegistered from '../../../src/events/UserRegistered.js';
 
-   describe('60-WorkspaceReactor', () => {
+   describe('WorkspaceReactor', () => {
      // This test uses the handlers of src/index.js. Thus it comes before the Zeg() call of the next
      // test (D-89).
      it('opens one workspace if the same event comes two times', async () => {
@@ -1084,12 +1105,18 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
     - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
     ```
 
+    In the section Staging environment, the end of the last sentence of step 1:
+
+    ```md
+    for example `exports`, `triggers`, and `observability`.
+    ```
+
 11. If the section Architecture of `README.md` shows the event of the consumer, add the consumer to the flow (D-110). Do not change the flow in [Jobs of the libraries](#jobs-of-the-libraries) of this file. It shows the example as a pattern (D-116).
 
     `README.md`, section Architecture, in the flow `POST /api/users`, after the last line of a consumer:
 
     ```text
-                60-WorkspaceReactor     -> command(new OpenWorkspace({ ... }))
+                reactors/WorkspaceReactor     -> command(new OpenWorkspace({ ... }))
     ```
 
 12. Run `npx prettier --write` for each new or changed file (D-83, D-119).
@@ -1097,7 +1124,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
 
 ### Add a read-model class
 
-A read-model class is a SQLite Durable Object class that keeps one read model (D-60). The example adds `WorkspacesReadModel` and its projection `20-WorkspacesProjection`.
+A read-model class is a SQLite Durable Object class that keeps one read model (D-60). The example adds `WorkspacesReadModel` and its projection `WorkspacesProjection`.
 
 1. Give the class a name with a plural noun and `ReadModel` (D-50).
 2. Make the migrations file `src/read-models/<Class>.migrations.js` (D-64). Obey the rules of [durable-migrations](#durable-migrations).
@@ -1145,8 +1172,8 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
        });
      }
 
-     // Writes a workspace for 20-WorkspacesProjection. The version guard keeps the row if an event
-     // comes again, or if an older event comes (D-56).
+     // Writes a workspace for WorkspacesProjection. The version guard keeps the row if an event comes
+     // again, or if an older event comes (D-56).
      /**
       * @param {{ ulid: string, ownerUlid: string, version: number }} workspace
       * @returns {void}
@@ -1205,15 +1232,15 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    ```
 
 6. Run `npx wrangler types`. Then `env.WORKSPACES_READ_MODEL` has the type of the class (D-81).
-7. Make the projection. In the projection, write each row with a version guard (D-56). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](#add-a-consumer) (D-79).
+7. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](#add-a-consumer) (D-79).
 
-   `src/consumers/20-WorkspacesProjection.js`:
+   `src/consumers/projections/WorkspacesProjection.js`:
 
    ```js
    // Writes each workspace event to WorkspacesReadModel (D-56).
    import { env } from 'cloudflare:workers';
    import { EventConsumer } from 'durable-events';
-   import WorkspaceOpened from '../events/WorkspaceOpened.js';
+   import WorkspaceOpened from '../../events/WorkspaceOpened.js';
 
    export default class WorkspacesProjection extends EventConsumer {
      /** @param {import('durable-events').Recorded} event */
@@ -1231,7 +1258,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    }
    ```
 
-8. If the projection gets more than one event class, write one case for each event class. `10-UsersProjection` is the example.
+8. If the projection gets more than one event class, write one case for each event class. `UsersProjection` is the example.
 9. If the value of a field can change, do not make this field the primary key. Make the ULID of the aggregate the primary key of the row. Add an index on the field. The event has only the new value.
 10. If the projection keeps data of an aggregate type that the project erases with `forget()`, add the method `forget()`. Add an RPC method that deletes the data. See [Erase personal data](#erase-personal-data) (D-73).
 11. Add the test of the read-model class. Use a new instance for each test. Give each RPC method a test (D-86).
@@ -1285,16 +1312,16 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
 
 12. Add the test of the projection. Give the same event two times (D-86). The projection writes to the instance `'global'`. Thus use new ULIDs as keys in the test (D-89).
 
-    `test/consumers/20-WorkspacesProjection.test.js`:
+    `test/consumers/projections/WorkspacesProjection.test.js`:
 
     ```js
     import { env } from 'cloudflare:workers';
     import { testEvent, ulid } from 'durable-events';
     import { describe, expect, it } from 'vitest';
-    import WorkspacesProjection from '../../src/consumers/20-WorkspacesProjection.js';
-    import WorkspaceOpened from '../../src/events/WorkspaceOpened.js';
+    import WorkspacesProjection from '../../../src/consumers/projections/WorkspacesProjection.js';
+    import WorkspaceOpened from '../../../src/events/WorkspaceOpened.js';
 
-    describe('20-WorkspacesProjection', () => {
+    describe('WorkspacesProjection', () => {
       // All tests of this file use the instance 'global'. Thus the test uses new ULIDs as keys (D-89).
       it('writes one row if the same event comes two times', async () => {
         const projection = new WorkspacesProjection();
@@ -1471,8 +1498,8 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
    `src/read-models/UsersReadModel.js`, after the method `putUser()`:
 
    ```js
-   // Writes the name of a user for 10-UsersProjection. The version guard keeps the row if an event
-   // comes again, or if an older event comes (D-56).
+   // Writes the name of a user for UsersProjection. The version guard keeps the row if an event comes
+   // again, or if an older event comes (D-56).
    /**
     * @param {{ ulid: string, name: string, version: number }} user
     * @returns {void}
@@ -1490,10 +1517,10 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
 
 3. In the projection, add a case for the event. The case calls the new RPC method (D-56).
 
-   `src/consumers/10-UsersProjection.js`, after the import of `UserEmailChanged`:
+   `src/consumers/projections/UsersProjection.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '../events/UserNameChanged.js';
+   import UserNameChanged from '../../events/UserNameChanged.js';
    ```
 
    In `handle()`, after the `break;` of the case group of `UserRegistered` and `UserEmailChanged`:
@@ -1587,10 +1614,10 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
 
 7. Add a test of the projection. Give the same event two times, and an older event (D-56, D-86).
 
-   `test/consumers/10-UsersProjection.test.js`, after the import of `UserEmailChanged`:
+   `test/consumers/projections/UsersProjection.test.js`, after the import of `UserEmailChanged`:
 
    ```js
-   import UserNameChanged from '../../src/events/UserNameChanged.js';
+   import UserNameChanged from '../../../src/events/UserNameChanged.js';
    ```
 
    At the end of `describe()`:
@@ -1617,7 +1644,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
 
 8. In each test that compares a full row, add the new field. In the example, these tests now expect `name: null`:
 
-   `test/http/users.test.js`, in the test "registers a user and reads it":
+   `test/http/controllers/api/users.test.js`, in the test "registers a user and reads it":
 
    ```js
    expect(await read.json()).toEqual({ ulid: userUlid, email: 'a@example.com', name: null });
@@ -1639,7 +1666,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
    });
    ```
 
-   `test/consumers/10-UsersProjection.test.js`, in the test "keeps the newer email address if an older event comes again":
+   `test/consumers/projections/UsersProjection.test.js`, in the test "keeps the newer email address if an older event comes again":
 
    ```js
    expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null });
@@ -1690,48 +1717,46 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
 
 ### Add a route
 
-A route is an HTTP method and a path under `/api`, and the function that itty-router calls for them. The example adds `PUT /api/users/:ulid/name` for the command `ChangeUserName`, and `GET /api/users/:ulid/workspace` for the query `GetWorkspace`.
+A route is an HTTP method and a path, and the controller that itty-router calls for them (D-47). An API route has a path under `/api`. A web route has a path outside `/api` (D-40). The example adds two API routes: `PUT /api/users/:ulid/name` for the command `ChangeUserName`, and `GET /api/users/:ulid/workspace` for the query `GetWorkspace`. For a web route, do the part [Add a web route](#add-a-web-route). The order of the recipes adds no web route.
 
-1. Put the route function in the file of its aggregate type. For a new aggregate type, make a new file in `src/http/` (D-47).
-2. In the route, do the steps of the [Checklist](#routes) in their order (D-48). Put only ULIDs in the path. Put each other value in the query string or in the body (D-35). Give the route its own zod schema (D-30).
+1. Put the controller in `src/http/controllers/api/`, in the file of its aggregate type, for example `src/http/controllers/api/users.js`. For a new aggregate type, make a new file, for example `src/http/controllers/api/workspaces.js` (D-47). Name the controller with the name of its message in lower camel case and `Controller`, for example `changeUserNameController` for `ChangeUserName` (D-47, D-50).
+2. In the controller, do the steps of the [Checklist](#routes) in their order (D-48). Put only ULIDs in the path. Put each other value in the query string or in the body (D-35). Write the `z.object()` of the body or of the query string inline, in the controller function (D-30).
 
-   `src/http/users.js`, after the import of `ChangeUserEmail`:
+   `src/http/controllers/api/users.js`, after the import of `ChangeUserEmail`:
 
    ```js
-   import ChangeUserName from '../commands/ChangeUserName.js';
+   import ChangeUserName from '../../../commands/ChangeUserName.js';
    ```
 
-   Before the comment of the function `getUser()`:
+   Before the comment of the function `getUserController()`:
 
    ```js
-   const changeUserNameBody = z.object({ name: z.string().trim().min(1).max(100) });
-
    // Changes the name of a user: PUT /api/users/:ulid/name. The response gets status 204 (D-49).
-   export async function changeUserName(request) {
+   export async function changeUserNameController(request) {
      const userUlid = pathUlid(request.params.ulid);
-     const body = await readBody(request, changeUserNameBody);
+     const body = await readBody(request, z.object({ name: z.string().trim().min(1).max(100) }));
      const delivered = await runCommand(new ChangeUserName({ userUlid, name: body.name }));
      return new Response(null, { status: delivered ? 204 : 202 });
    }
    ```
 
-   `src/http/workspaces.js`:
+   `src/http/controllers/api/workspaces.js`:
 
    ```js
-   // The routes of the workspaces. A route validates the path ULID with pathUlid() (D-35). Then it
-   // makes a message and dispatches the message (D-21).
+   // The API controllers of the workspaces (D-47). A controller validates the path ULID with
+   // pathUlid() (D-35). Then it makes a message and dispatches the message (D-21).
    import { query } from '@otar/zeg';
-   import { pathUlid } from '../lib/request.js';
-   import GetWorkspace from '../queries/GetWorkspace.js';
+   import { pathUlid } from '../../../lib/request.js';
+   import GetWorkspace from '../../../queries/GetWorkspace.js';
 
    // Returns the workspace of a user: GET /api/users/:ulid/workspace (D-48).
-   export async function getWorkspace(request) {
+   export async function getWorkspaceController(request) {
      const ownerUlid = pathUlid(request.params.ulid);
      return Response.json(await query(new GetWorkspace({ ownerUlid })));
    }
    ```
 
-3. If two list queries use one path, select the query in the route from the validated query string (D-46). For example, `GET /api/users?email=...` dispatches `ListUsersByEmail`, and `GET /api/users` dispatches `ListUsers`. In the order of the recipes, do not do this step.
+3. If two list queries use one path, select the query in the controller from the validated query string (D-46). For example, `GET /api/users?email=...` dispatches `ListUsersByEmail`, and `GET /api/users` dispatches `ListUsers`. In the order of the recipes, do not do this step.
 
    `ListUsersByEmail` is a list query (D-46). The RPC method compares the email address exactly. Thus it can use the index `users_email` of [Add a migration](#add-a-migration). If the read model has no index on the column `email`, first do [Add a migration](#add-a-migration). If the read model has the column `name` of [Add a column for a new state](#add-a-column-for-a-new-state), also select `name`.
 
@@ -1816,26 +1841,26 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    });
    ```
 
-   `src/http/users.js`, after the import of `ListUsers`:
+   `src/http/controllers/api/users.js`, after the import of `ListUsers`:
 
    ```js
-   import ListUsersByEmail from '../queries/ListUsersByEmail.js';
+   import ListUsersByEmail from '../../../queries/ListUsersByEmail.js';
    ```
 
-   The schema `listUsersQuery` and the function `listUsers()`:
+   The function `listUsersController()`. Replace the whole function:
 
    ```js
-   const listUsersQuery = z.object({
-     limit: z.coerce.number().int().min(1).max(100).default(20),
-     after: ulidSchema.optional(),
-     email: emailSchema.optional(),
-   });
-
    // Returns one page of users: GET /api/users?limit=20&after=<ULID> (D-45, D-46). With the field
-   // email in the query string, the route dispatches ListUsersByEmail. A path contains only ULIDs
-   // (D-35).
-   export async function listUsers(request) {
-     const { limit, after, email } = listUsersQuery.parse(request.query);
+   // email in the query string, the controller dispatches ListUsersByEmail. A path contains only
+   // ULIDs (D-35).
+   export async function listUsersController(request) {
+     const { limit, after, email } = z
+       .object({
+         limit: z.coerce.number().int().min(1).max(100).default(20),
+         after: ulidSchema.optional(),
+         email: emailSchema.optional(),
+       })
+       .parse(request.query);
      if (email !== undefined) {
        return Response.json(await query(new ListUsersByEmail({ email, limit, after })));
      }
@@ -1864,15 +1889,14 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    </td>
    ```
 
-   Add a route test for the lookup (D-46, D-86). All tests of the file use the instance `'global'`. Thus the email address contains a new ULID (D-89).
+   Add a route test for the lookup (D-46, D-86). All tests of the file use the instance `'global'`. Thus the email address contains a new ULID (D-89). The test registers the user with the function `register()` of the test file. If the test file has no function `register()`, first add the function of step 8.
 
-   `test/http/users.test.js`, before the test "lists the users in pages":
+   `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
    ```js
    it('finds the users with an email address', async () => {
-     const userUlid = ulid();
-     const email = `${userUlid.toLowerCase()}@example.com`;
-     await api('POST', '/users', { ulid: userUlid, email });
+     const email = `${ulid().toLowerCase()}@example.com`;
+     const userUlid = await register(email);
 
      const found = await api('GET', `/users?email=${encodeURIComponent(email)}`);
      const none = await api('GET', `/users?email=${encodeURIComponent(`x${email}`)}`);
@@ -1885,35 +1909,41 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    });
    ```
 
-4. Add the route to the list in `src/http/router.js` (D-47). If two routes can match the same path, register the route with the fixed path first (D-47).
+4. Add the route to `apiRoutes()` in `src/http/routes/api.js` (D-40, D-47). Write the path without `/api`, because the API router has the base path `/api` (D-40). If two routes of the list can match the same path, register the route with the fixed path first (D-47). If the project has no file `src/http/routes/api.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
 
-   `src/http/router.js`, the import from `./users.js`. Add `changeUserName` to it:
+   `src/http/routes/api.js`, the import from `../controllers/api/users.js`. Add `changeUserNameController` to it:
 
    ```js
-   import { changeUserEmail, changeUserName, getUser, listUsers, registerUser } from './users.js';
+   import {
+     changeUserEmailController,
+     changeUserNameController,
+     getUserController,
+     listUsersController,
+     registerUserController,
+   } from '../controllers/api/users.js';
    ```
 
-   After the import from `./users.js`:
+   After the import from `../controllers/api/users.js`:
 
    ```js
-   import { getWorkspace } from './workspaces.js';
+   import { getWorkspaceController } from '../controllers/api/workspaces.js';
    ```
 
-   After `router.put('/users/:ulid/email', changeUserEmail);`:
+   In `apiRoutes()`, after `router.put('/users/:ulid/email', changeUserEmailController);`:
 
    ```js
-   router.put('/users/:ulid/name', changeUserName);
+   router.put('/users/:ulid/name', changeUserNameController);
    ```
 
-   After the last route:
+   At the end of `apiRoutes()`:
 
    ```js
-   router.get('/users/:ulid/workspace', getWorkspace);
+   router.get('/users/:ulid/workspace', getWorkspaceController);
    ```
 
 5. Add the route to the API table in `public/index.html` (D-78).
 
-   `public/index.html`, in the table body. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row:
+   `public/index.html`, in the table body. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
 
    ```html
    <tr>
@@ -1942,14 +1972,23 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    ```
 
 7. If a route changes the body of a response that exists, change the column Success of that route (D-78, D-110). This column is in `public/index.html` and in the section API of `README.md`. Also change the responses of the route in the sections Quick start and Architecture of `README.md` (D-110).
-8. Add route tests with `exports.default.fetch()` (D-86). Do a test of the success. If the route has a body or a query string, do a test of the status 400. If the route has a path ULID, do a test of the status 404 for an unknown aggregate. Also do a test of the status 404 for a path ULID that is not valid (D-35).
+8. Add route tests with `exports.default.fetch()` (D-86). Do a test of the success. If the route has a body or a query string, do a test of the status 400. If the route has a path ULID, do a test of the status 404 for an unknown aggregate. Also do a test of the status 404 for a path ULID that is not valid (D-35). Give the test file the name of the controller file, for example `test/http/controllers/api/workspaces.test.js` for `src/http/controllers/api/workspaces.js` (D-88).
 
-   `test/http/users.test.js`, before the test "lists the users in pages":
+   Register each user with the function `register()` of the test file. It returns the ULID that the controller made (D-34). If the test file has no function `register()`, add this function after the function `api()`:
+
+   ```js
+   // Registers a user and returns the ULID that the controller made (D-34).
+   async function register(email) {
+     const response = await api('POST', '/users', { email });
+     return (await response.json()).ulid;
+   }
+   ```
+
+   `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
    ```js
    it('changes the name of a user', async () => {
-     const userUlid = ulid();
-     await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+     const userUlid = await register('a@example.com');
 
      const changed = await api('PUT', `/users/${userUlid}/name`, { name: 'Ada' });
      const read = await api('GET', `/users/${userUlid}`);
@@ -1959,8 +1998,7 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    });
 
    it('returns status 400 for an empty name, and status 404 for an unknown user and for a path ULID that is not valid', async () => {
-     const userUlid = ulid();
-     await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+     const userUlid = await register('a@example.com');
 
      expect((await api('PUT', `/users/${userUlid}/name`, { name: ' ' })).status).toBe(400);
      expect((await api('PUT', `/users/${ulid()}/name`, { name: 'Ada' })).status).toBe(404);
@@ -1968,7 +2006,7 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
    });
    ```
 
-   `test/http/workspaces.test.js`:
+   `test/http/controllers/api/workspaces.test.js`. The file has its own functions `api()` and `register()`:
 
    ```js
    import { exports } from 'cloudflare:workers';
@@ -1984,10 +2022,15 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
      });
    }
 
-   describe('the workspace routes', () => {
+   // Registers a user and returns the ULID that the controller made (D-34).
+   async function register(email) {
+     const response = await api('POST', '/users', { email });
+     return (await response.json()).ulid;
+   }
+
+   describe('the workspace API routes', () => {
      it('returns the workspace of a new user', async () => {
-       const userUlid = ulid();
-       await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+       const userUlid = await register('a@example.com');
 
        const response = await api('GET', `/users/${userUlid}/workspace`);
 
@@ -2007,60 +2050,52 @@ A route is an HTTP method and a path under `/api`, and the function that itty-ro
 
 #### Create an aggregate with a route
 
-A create route gets the ULID of the new aggregate from the body. If the body has no ULID, the route calls `ulid()` of durable-events (D-34). The route `POST /api/users` of the kit is the example. The code of this part is a copy of this kit code (D-112). The command of the route is in [Create an aggregate](#create-an-aggregate).
+A create controller makes the ULID of the new aggregate with `ulid()` of durable-events. The request body has no ULID (D-34). The kit has no protection against a repeated create request. A repeated request makes a second aggregate with a new ULID (D-36). The route `POST /api/users` of the kit is the example. The code of this part is a copy of this kit code (D-112). The command of the route is in [Create an aggregate](#create-an-aggregate).
 
-1. In the zod schema of the body, make the ULID optional. Validate it with `ulidSchema` (D-34). Then a body ULID that is not valid gets status 400.
+1. In the controller, make the ULID with `ulid()`. Do not put a field `ulid` into the zod schema of the body (D-34). zod removes each unknown field. Thus a field `ulid` in the body changes nothing.
 2. Return status 201 and the ULID. If `runCommand()` returns `false`, return status 202 and the same body (D-44).
 
-   `src/http/users.js`, the imports of the create route and the function `registerUser()`:
+   `src/http/controllers/api/users.js`, the imports of the create route and the function `registerUserController()`:
 
    ```js
    import { ulid } from 'durable-events';
    import { z } from 'zod';
-   import RegisterUser from '../commands/RegisterUser.js';
-   import { emailSchema, ulidSchema } from '../lib/schemas.js';
-   import { readBody, runCommand } from '../lib/request.js';
+   import RegisterUser from '../../../commands/RegisterUser.js';
+   import { readBody, runCommand } from '../../../lib/request.js';
+   import { emailSchema } from '../../../lib/schemas.js';
 
-   const registerUserBody = z.object({ email: emailSchema, ulid: ulidSchema.optional() });
-
-   // Registers a user: POST /api/users (D-45). The request body can contain the ULID of the new user
-   // (D-34).
-   export async function registerUser(request) {
-     const body = await readBody(request, registerUserBody);
-     const userUlid = body.ulid ?? ulid();
+   // Registers a user: POST /api/users (D-45). The controller makes the ULID of the new user (D-34).
+   export async function registerUserController(request) {
+     const body = await readBody(request, z.object({ email: emailSchema }));
+     const userUlid = ulid();
      const delivered = await runCommand(new RegisterUser({ userUlid, email: body.email }));
      return Response.json({ ulid: userUlid }, { status: delivered ? 201 : 202 });
    }
    ```
 
-   `src/http/router.js`, the import from `./users.js`. If the file has this import already, add `registerUser` to it:
+   If the project has no file `src/http/routes/api.js`, make it with the code at the end of [Remove the example](#remove-the-example). That code contains this route already. Else add the route to the file.
+
+   `src/http/routes/api.js`, the import from `../controllers/api/users.js`. If the file has this import already, add `registerUserController` to it:
 
    ```js
-   import { registerUser } from './users.js';
+   import { registerUserController } from '../controllers/api/users.js';
    ```
 
-   In the list of routes:
+   In `apiRoutes()`:
 
    ```js
-   router.post('/users', registerUser);
+   router.post('/users', registerUserController);
    ```
 
 3. Add the route to the API tables. Do steps 5 and 6 of [Add a route](#add-a-route) (D-78, D-110).
-4. Add the route tests (D-86). Send a request two times with the same ULID and the same data. Then send the ULID with other data, and the ULID of an aggregate of another type. Also send a body that is not valid and a body that is not JSON.
+4. Add the route tests (D-86). Register an aggregate and read it. Send two requests with the same data. Make sure that each response contains a new ULID (D-34, D-36). Also send a body that is not valid and a body that is not JSON.
 
-   `test/http/users.test.js`:
+   `test/http/controllers/api/users.test.js`:
 
    ```js
    import { exports } from 'cloudflare:workers';
-   import { AggregateRoot, ulid } from 'durable-events';
+   import { ulid } from 'durable-events';
    import { describe, expect, it } from 'vitest';
-   import UserRegistered from '../../src/events/UserRegistered.js';
-
-   // Only the tests use this aggregate class. Its aggregate type is OtherAggregateRoot, not
-   // UserAggregateRoot (D-36, D-86).
-   class OtherAggregateRoot extends AggregateRoot {
-     applyEvents() {}
-   }
 
    // Sends a request to the Worker, as an end user does (D-86).
    function api(method, path, body) {
@@ -2071,7 +2106,7 @@ A create route gets the ULID of the new aggregate from the body. If the body has
      });
    }
 
-   describe('the user routes', () => {
+   describe('the user API routes', () => {
      it('registers a user and reads it', async () => {
        const created = await api('POST', '/users', { email: 'a@example.com' });
        expect(created.status).toBe(201);
@@ -2083,29 +2118,18 @@ A create route gets the ULID of the new aggregate from the body. If the body has
        expect(await read.json()).toEqual({ ulid: userUlid, email: 'a@example.com' });
      });
 
-     it('accepts a repeated create request with the same ULID and the same email address', async () => {
-       const userUlid = ulid();
+     it('makes a new ULID for each request, and ignores a ULID in the body', async () => {
+       const bodyUlid = ulid();
 
-       const first = await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
-       const second = await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
-       const other = await api('POST', '/users', { ulid: userUlid, email: 'b@example.com' });
+       const first = await api('POST', '/users', { ulid: bodyUlid, email: 'a@example.com' });
+       const second = await api('POST', '/users', { ulid: bodyUlid, email: 'a@example.com' });
+       const firstUlid = (await first.json()).ulid;
+       const secondUlid = (await second.json()).ulid;
 
        expect(first.status).toBe(201);
        expect(second.status).toBe(201);
-       expect(other.status).toBe(409);
-       expect((await other.json()).code).toBe('DOMAIN_RULE');
-     });
-
-     it('returns status 409 DOMAIN_RULE for the ULID of an aggregate of another type', async () => {
-       const otherUlid = ulid();
-       await OtherAggregateRoot.start(otherUlid)
-         .recordThat(new UserRegistered({ email: 'a@example.com' }))
-         .save();
-
-       const response = await api('POST', '/users', { ulid: otherUlid, email: 'a@example.com' });
-
-       expect(response.status).toBe(409);
-       expect((await response.json()).code).toBe('DOMAIN_RULE');
+       expect(firstUlid).not.toBe(bodyUlid);
+       expect(secondUlid).not.toBe(firstUlid);
      });
 
      it('returns status 400 with the zod issues for a body that is not valid', async () => {
@@ -2132,10 +2156,43 @@ A create route gets the ULID of the new aggregate from the body. If the body has
    });
    ```
 
-   The test "registers a user and reads it" reads the user with `GET /api/users/:ulid`. If the project has no GET route for the aggregate, add the GET route first. See [Add a query](#add-a-query).
+   The test "registers a user and reads it" reads the user with `GET /api/users/:ulid`. If the project has no GET route for the aggregate, add the GET route first. See [Add a query](#add-a-query). The test "makes a new ULID for each request, and ignores a ULID in the body" is the only test that sends a ULID in a body. The other tests register a user with the function `register()` of step 8 of [Add a route](#add-a-route).
 
 5. Run `npx prettier --write` for each new or changed file (D-83, D-119).
 6. Run `npm run check`.
+
+#### Add a web route
+
+A web route has a path outside `/api`. Its controller returns an HTML page (D-40, D-48). An error of a web route gets an error page, not a problem response (D-42). The kit route `GET /users/:ulid` is the example. The code of step 2 is a copy of its kit controller.
+
+1. Put the controller in `src/http/controllers/web/`, in the file of its aggregate type, for example `src/http/controllers/web/users.js` (D-47). Name the controller as in step 1 of [Add a route](#add-a-route). An API controller and a web controller can have the same name, because the folder shows the kind (D-47).
+2. In the controller, do the steps of the [Checklist](#routes) in their order (D-48). Return the page with `htmlPage(title, body)` of `src/lib/html.js`. In `body`, escape each value with `escapeHtml()`. `htmlPage()` escapes only the title (D-48).
+
+   `src/http/controllers/web/users.js`:
+
+   ```js
+   // The web controllers of the users (D-45, D-47). A web controller returns an HTML page. It escapes
+   // each value in the page with escapeHtml() (D-48).
+   import { query } from '@otar/zeg';
+   import { escapeHtml, htmlPage } from '../../../lib/html.js';
+   import { pathUlid } from '../../../lib/request.js';
+   import GetUser from '../../../queries/GetUser.js';
+
+   // Returns an HTML page with the email address of a user: GET /users/:ulid (D-45).
+   export async function getUserController(request) {
+     const userUlid = pathUlid(request.params.ulid);
+     const user = /** @type {{ ulid: string, email: string }} */ (
+       await query(new GetUser({ userUlid }))
+     );
+     return htmlPage('User', `<h1>User</h1>\n    <p>Email address: ${escapeHtml(user.email)}</p>`);
+   }
+   ```
+
+3. Add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get('/users/:ulid', getUserController);` (D-40, D-47). The web router has no base path. Thus write the full path. Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78). If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
+4. Add a row for the route to the table in `public/index.html` (D-78). Also add a row to the table of the section API of `README.md` (D-110). The rows of `GET /users/:ulid` are the example.
+5. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 8 of [Add a route](#add-a-route). Make sure that each response has the correct status and the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42).
+6. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+7. Run `npm run check`.
 
 ### Change an event
 
@@ -2191,10 +2248,10 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     import UserDisplayNameChanged from '../events/UserDisplayNameChanged.js';
     ```
 
-    In `changeName()`:
+    In `changeName()`, the call of `recordThat()`. The method still returns nothing (D-52):
 
     ```js
-    return this.recordThat(new UserDisplayNameChanged({ displayName: name }));
+    this.recordThat(new UserDisplayNameChanged({ displayName: name }));
     ```
 
     In `applyEvents()`, the case that replaces the case of `UserNameChanged`:
@@ -2212,10 +2269,10 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     // (D-22). The handler returns nothing (D-29).
     ```
 
-    `src/consumers/10-UsersProjection.js`, the import that replaces the import of `UserNameChanged`:
+    `src/consumers/projections/UsersProjection.js`, the import that replaces the import of `UserNameChanged`:
 
     ```js
-    import UserDisplayNameChanged from '../events/UserDisplayNameChanged.js';
+    import UserDisplayNameChanged from '../../events/UserDisplayNameChanged.js';
     ```
 
     In `handle()`, the case that replaces the case of `UserNameChanged`:
@@ -2230,7 +2287,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
       break;
     ```
 
-12. In the tests, use the new class name and the new fields. Change `test/aggregates/UserAggregateRoot.test.js` and `test/consumers/10-UsersProjection.test.js`. Import `UserDisplayNameChanged`. Use `new UserDisplayNameChanged({ displayName: 'Ada' })`. Also change the names of the tests that name the event.
+12. In the tests, use the new class name and the new fields. Change `test/aggregates/UserAggregateRoot.test.js` and `test/consumers/projections/UsersProjection.test.js`. Import `UserDisplayNameChanged`. Use `new UserDisplayNameChanged({ displayName: 'Ada' })`. Also change the names of the tests that name the event.
 
     `test/aggregates/UserAggregateRoot.test.js`, the import that replaces the import of `UserNameChanged`. Keep the imports in alphabetical order:
 
@@ -2269,7 +2326,13 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     new UserDisplayNameChanged({ displayName: 'Ada' }),
     ```
 
-    `test/consumers/10-UsersProjection.test.js`, in the test "keeps the newer name if the same event or an older event comes again":
+    `test/consumers/projections/UsersProjection.test.js`, the import that replaces the import of `UserNameChanged`. Keep the imports in alphabetical order:
+
+    ```js
+    import UserDisplayNameChanged from '../../../src/events/UserDisplayNameChanged.js';
+    ```
+
+    In the test "keeps the newer name if the same event or an older event comes again":
 
     ```js
     const named = testEvent(new UserDisplayNameChanged({ displayName: 'Bob' }), {
@@ -2366,7 +2429,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
 4. In each consumer that keeps data of the aggregate, add the method `forget(aggregateUlid, aggregateType)` (D-73).
 5. In `forget()`, erase only the data of the aggregate type of the consumer. Two aggregates of different types can have the same ULID.
 
-   `src/consumers/10-UsersProjection.js`, after the method `handle()`:
+   `src/consumers/projections/UsersProjection.js`, after the method `handle()`:
 
    ```js
    // forget() of an aggregate calls this method for each aggregate type (D-73). Two aggregates of
@@ -2383,13 +2446,13 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    }
    ```
 
-6. The data of another aggregate type can contain the ULID of the user. If a consumer keeps only this data, do not give this consumer a method `forget()` (D-73). An example is `20-WorkspacesProjection`. After the erasure of a user, the workspace row stays.
+6. The data of another aggregate type can contain the ULID of the user. If a consumer keeps only this data, do not give this consumer a method `forget()` (D-73). An example is `WorkspacesProjection`. After the erasure of a user, the workspace row stays.
 7. Add the RPC method that deletes the row to the read-model class (D-66).
 
    `src/read-models/UsersReadModel.js`, before the method `getUser()`:
 
    ```js
-   // Deletes a user for the method forget() of 10-UsersProjection (D-73).
+   // Deletes a user for the method forget() of UsersProjection (D-73).
    /**
     * @param {string} ulid
     * @returns {void}
@@ -2400,44 +2463,44 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    ```
 
 8. If the project is in production, make one change with only the new RPC method. Tell the person to deploy this change before the change that calls the method (D-91).
-9. Add the route. After a `ConsumerError` of `forget()`, the response gets status 202 (D-44). The end user then sends the request again.
+9. Add the route. After a `ConsumerError` of `forget()`, the response gets status 202 (D-44). The end user then sends the request again. The controller `forgetUserController` is in the file of the API controllers of the user (D-47).
 
-   `src/http/users.js`, before the import of `RegisterUser`:
+   `src/http/controllers/api/users.js`, before the import of `RegisterUser`:
 
    ```js
-   import ForgetUser from '../commands/ForgetUser.js';
+   import ForgetUser from '../../../commands/ForgetUser.js';
    ```
 
-   Before the comment of the function `getUser()`:
+   Before the comment of the function `getUserController()`:
 
    ```js
    // Erases the personal data of a user: DELETE /api/users/:ulid (D-73). The response gets status 204
    // (D-49). After a ConsumerError, the response gets status 202 (D-44). The cron trigger does not
    // repeat forget(). Thus the end user sends the request again.
-   export async function forgetUser(request) {
+   export async function forgetUserController(request) {
      const userUlid = pathUlid(request.params.ulid);
      const delivered = await runCommand(new ForgetUser({ userUlid }));
      return new Response(null, { status: delivered ? 204 : 202 });
    }
    ```
 
-   `src/http/router.js`, the import from `./users.js`:
+   `src/http/routes/api.js`, the import from `../controllers/api/users.js`. Add `forgetUserController` to it. In the order of the recipes, the import is:
 
    ```js
    import {
-     changeUserEmail,
-     changeUserName,
-     forgetUser,
-     getUser,
-     listUsers,
-     registerUser,
-   } from './users.js';
+     changeUserEmailController,
+     changeUserNameController,
+     forgetUserController,
+     getUserController,
+     listUsersController,
+     registerUserController,
+   } from '../controllers/api/users.js';
    ```
 
-   After `router.get('/users/:ulid', getUser);`:
+   In `apiRoutes()`, after `router.get('/users/:ulid', getUserController);`:
 
    ```js
-   router.delete('/users/:ulid', forgetUser);
+   router.delete('/users/:ulid', forgetUserController);
    ```
 
 10. Add the route to the API table in `public/index.html` (D-78). Put the row after the row of `GET /api/users/:ulid`:
@@ -2448,7 +2511,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
       <td>none</td>
       <td>
         204, or 202 after a consumer error. An unknown user gets 404. After the erasure,
-        <code>POST</code> with the same ULID gets 410.
+        <code>PUT /api/users/:ulid/email</code> gets 410.
       </td>
     </tr>
     ```
@@ -2462,7 +2525,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     Put this item before the item about a ULID in the path that is not valid:
 
     ```md
-    - `DELETE /api/users/:ulid`: erases the personal data of the user (D-73). An unknown user gets status 404. After the erasure, `GET` gets status 404, and `POST` with the same ULID gets status 410 (D-43). After a `ConsumerError`, the response gets status 202 without a body. Then send the request again (D-44, D-49).
+    - `DELETE /api/users/:ulid`: erases the personal data of the user (D-73). An unknown user gets status 404. After the erasure, `GET /api/users/:ulid` gets status 404, and `PUT /api/users/:ulid/email` gets status 410 (D-43). After a `ConsumerError`, the response gets status 202 without a body. Then send the request again (D-44, D-49).
     ```
 
     If the project has the workspaces of [Add a consumer](#add-a-consumer), add this sentence at the end of the item:
@@ -2471,24 +2534,23 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     The workspace of the user stays, with the ULID of the user (D-73).
     ```
 
-12. Add the tests of the route, of the consumer, and of the RPC method (D-86).
+12. Add the tests of the route, of the consumer, and of the RPC method (D-86). After the erasure, the read model has no row of the user. Thus `GET /api/users/:ulid` gets status 404. A change of the user gets status 410, because `load()` throws an error with the code `AGGREGATE_FORGOTTEN` (D-43). The function `register()` is in step 8 of [Add a route](#add-a-route).
 
-    `test/http/users.test.js`, before the test "lists the users in pages":
+    `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
     ```js
     it('erases the data of a user', async () => {
-      const userUlid = ulid();
-      await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+      const userUlid = await register('a@example.com');
 
       const erased = await api('DELETE', `/users/${userUlid}`);
       const again = await api('DELETE', `/users/${userUlid}`);
+      const read = await api('GET', `/users/${userUlid}`);
+      const changed = await api('PUT', `/users/${userUlid}/email`, { email: 'b@example.com' });
 
       expect(erased.status).toBe(204);
       expect(again.status).toBe(204);
-      expect((await api('GET', `/users/${userUlid}`)).status).toBe(404);
-      expect((await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' })).status).toBe(
-        410,
-      );
+      expect(read.status).toBe(404);
+      expect(changed.status).toBe(410);
     });
 
     it('returns status 404 for the erasure of an unknown user, and for a path ULID that is not valid', async () => {
@@ -2497,7 +2559,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     });
     ```
 
-    `test/consumers/10-UsersProjection.test.js`, at the end of `describe()`:
+    `test/consumers/projections/UsersProjection.test.js`, at the end of `describe()`:
 
     ```js
     it('deletes the row of a forgotten user, and keeps the row of another aggregate type', async () => {
@@ -2522,6 +2584,8 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
       });
     });
     ```
+
+    If the project did not do [Add a column for a new state](#add-a-column-for-a-new-state), the read model has no column `name`. Then remove `name: null` from the expected row of this test.
 
     `test/read-models/UsersReadModel.test.js`, before the test "lists the users in pages, in ULID order":
 
@@ -2554,12 +2618,12 @@ Two end users can read the same aggregate, and then both send a change. The seco
 
 This recipe uses the `ETag` and `If-Match` headers (D-73). The `GET` route gives the version in the `ETag` header. The end user sends this version in the `If-Match` header with each change.
 
-A route does not load an aggregate (D-21). Thus the `ETag` comes from the read model, and the command handler compares the versions (D-22). The example guards `PUT /api/users/:ulid/email`.
+A controller does not load an aggregate (D-21). Thus the `ETag` comes from the read model, and the command handler compares the versions (D-22). The example guards the API route `PUT /api/users/:ulid/email`.
 
 This recipe needs the result of all recipes before it in the order list. If the project did not do some of these recipes, obey these rules:
 
 - If the project did not do [Add a column for a new state](#add-a-column-for-a-new-state), remove `name` from steps 5, 10, 12, 13, and 14. Also remove the text about the name, for example `(the name can be <code>null</code>)` in step 14. In step 13, do not change the two tests of that recipe.
-- If the project did not do [Erase personal data](#erase-personal-data), do not change the test of that recipe in step 13.
+- If the project did not do [Erase personal data](#erase-personal-data), do not change the tests of that recipe. Steps 12 and 13 name these tests.
 - If the project has no route `PUT /api/users/:ulid/name` of [Add a route](#add-a-route), do not add the third test of step 12.
 - In step 13, always change the two tests of the kit.
 
@@ -2580,9 +2644,9 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-2. Add the two error classes to `toProblem()` (D-43).
+2. Add a branch for each of the two error classes to `describeError()` in `src/http/router.js`. Add their statuses to `TITLES` in the same file (D-43). Then the problem response of the API router and the error page of the web router get the status.
 
-   `src/http/problem.js`, the import:
+   `src/http/router.js`, the import of the errors:
 
    ```js
    import {
@@ -2608,14 +2672,14 @@ This recipe needs the result of all recipes before it in the order list. If the 
    };
    ```
 
-   In `toProblem()`, after the branch of `DomainRuleError`:
+   In `describeError()`, after the branch of `DomainRuleError`:
 
    ```js
    if (error instanceof PreconditionFailedError) {
-     return problem(412, 'PRECONDITION_FAILED', error.message);
+     return { status: 412, code: 'PRECONDITION_FAILED', detail: error.message };
    }
    if (error instanceof PreconditionRequiredError) {
-     return problem(428, 'PRECONDITION_REQUIRED', error.message);
+     return { status: 428, code: 'PRECONDITION_REQUIRED', detail: error.message };
    }
    ```
 
@@ -2691,20 +2755,20 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-6. Make sure that the projection writes the version of each event of the aggregate. If an event changes no column of the read model, write only its version with the version guard (D-56, D-73). Use the SQL of `putUserName()` without the column `name`. If the projection does not write the version of an event, the `ETag` is lower than the version of the aggregate. Then each change gets status 412. In the example, `putUser()` writes the version of each user event of the kit. `putUserName()` of [Add a column for a new state](#add-a-column-for-a-new-state) writes the version of `UserNameChanged`.
+6. Make sure that the projection writes the version of each event of the aggregate. If an event changes no column of the read model, write only its version with the version guard (D-56, D-73). Use the SQL of `putUserName()` without the column `name`. If the projection does not write the version of an event, the `ETag` is lower than the version of the aggregate. Then each change gets status 412. In the example, `putUser()` writes the version of each user event of the kit. `putUserName()` of [Add a column for a new state](#add-a-column-for-a-new-state) writes the version of the event of a name change: `UserNameChanged`, or `UserDisplayNameChanged` after [Change an event](#change-an-event).
 7. If the project is in production, make a first change with only these parts:
    - the new return value of `getUser()` of step 5
    - the test changes of step 13
-   - the route below.
+   - the controller below.
 
-   The route removes the version from the body. Thus the body of the response stays the same. Tell the person to deploy this change before the change that uses the version (D-91).
+   The controller removes the version from the body. Thus the body of the response stays the same. Tell the person to deploy this change before the change that uses the version (D-91).
 
-   `src/http/users.js`, the function `getUser()` of the first change:
+   `src/http/controllers/api/users.js`, the function `getUserController()` of the first change:
 
    ```js
    // Returns one user: GET /api/users/:ulid (D-45). The read model also returns the version. The
    // next change gives the version in the ETag header (D-73).
-   export async function getUser(request) {
+   export async function getUserController(request) {
      const userUlid = pathUlid(request.params.ulid);
      const user = /** @type {Record<string, unknown>} */ (await query(new GetUser({ userUlid })));
      delete user.version;
@@ -2717,7 +2781,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
    `src/commands/ChangeUserEmail.js`:
 
    ```js
-   // The command to change the email address of a user. The route validated the fields (D-30).
+   // The command to change the email address of a user. The controller validated the fields (D-30).
    // expectedVersion is the version in the If-Match header of the request (D-73).
    export default class ChangeUserEmail {
      /** @param {{ userUlid: string, email: string, expectedVersion: number }} fields */
@@ -2729,7 +2793,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-9. In the command handler, compare the version of the aggregate with the version of the message. If `save()` throws a `ConcurrencyError`, throw a `PreconditionFailedError`. Then the response also gets status 412 (durable-events README, section "Lost updates").
+9. In the command handler, compare the version of the aggregate with the version of the message. Call the method of the aggregate. Then call `save()` in a separate statement (D-22, D-52). If `save()` throws a `ConcurrencyError`, throw a `PreconditionFailedError`. Then the response also gets status 412 (durable-events README, section "Lost updates").
 
    `src/commands/ChangeUserEmailHandler.js`:
 
@@ -2749,8 +2813,9 @@ This recipe needs the result of all recipes before it in the order list. If the 
        if (user.version !== 0 && user.version !== expectedVersion) {
          throw new PreconditionFailedError('The user changed. Read the user again.');
        }
+       user.changeEmail(email);
        try {
-         await user.changeEmail(email).save();
+         await user.save();
        } catch (error) {
          // Another request changed the user between load() and save() (D-73).
          if (error instanceof ConcurrencyError) {
@@ -2762,23 +2827,23 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-10. In the `GET` route, give the `ETag` header. In the `PUT` route, read the `If-Match` header. The response of the `PUT` route has no `ETag`, because a command returns nothing (D-29). Thus the end user reads the user again before the next change.
+10. In the controller of the `GET` route, give the `ETag` header. In the controller of the `PUT` route, read the `If-Match` header. The response of the `PUT` route has no `ETag`, because a command returns nothing (D-29). Thus the end user reads the user again before the next change.
 
-    `src/http/users.js`, the import of the route helpers:
+    `src/http/controllers/api/users.js`, the import of the route helpers:
 
     ```js
-    import { ifMatchVersion, pathUlid, readBody, runCommand } from '../lib/request.js';
+    import { ifMatchVersion, pathUlid, readBody, runCommand } from '../../../lib/request.js';
     ```
 
-    The functions `changeUserEmail()` and `getUser()`:
+    The functions `changeUserEmailController()` and `getUserController()`:
 
     ```js
     // Changes the email address of a user: PUT /api/users/:ulid/email (D-45). The request must have the
     // If-Match header with the ETag of the user (D-73).
-    export async function changeUserEmail(request) {
+    export async function changeUserEmailController(request) {
       const userUlid = pathUlid(request.params.ulid);
       const expectedVersion = ifMatchVersion(request);
-      const body = await readBody(request, changeUserEmailBody);
+      const body = await readBody(request, z.object({ email: emailSchema }));
       const delivered = await runCommand(
         new ChangeUserEmail({ userUlid, email: body.email, expectedVersion }),
       );
@@ -2789,7 +2854,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     ```js
     // Returns one user: GET /api/users/:ulid (D-45). The ETag header contains the version of the user
     // (D-73).
-    export async function getUser(request) {
+    export async function getUserController(request) {
       const userUlid = pathUlid(request.params.ulid);
       const { version, ...user } =
         /** @type {{ ulid: string, email: string, name: string | null, version: number }} */ (
@@ -2801,7 +2866,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
 
 11. Add the tests of the problem responses (D-86).
 
-    `test/http/problem.test.js`, the import of the errors:
+    `test/http/router.test.js`, the import of the errors:
 
     ```js
     import {
@@ -2812,7 +2877,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     } from '../../src/lib/errors.js';
     ```
 
-    Before the test of `ConcurrencyError`:
+    In `describe('toProblem')`, before the test of `ConcurrencyError`:
 
     ```js
     it('returns status 412 PRECONDITION_FAILED for a PreconditionFailedError', async () => {
@@ -2830,9 +2895,9 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
     ```
 
-12. Change the route tests. Each `PUT` of the email address now sends the `If-Match` header.
+12. Change the route tests. Each `PUT` of the email address now sends the `If-Match` header. The function `register()` is in step 8 of [Add a route](#add-a-route).
 
-    `test/http/users.test.js`, the function `api()`:
+    `test/http/controllers/api/users.test.js`, the function `api()`:
 
     ```js
     // Sends a request to the Worker, as an end user does (D-86).
@@ -2849,8 +2914,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
 
     ```js
     it('changes the email address of a user', async () => {
-      const userUlid = ulid();
-      await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+      const userUlid = await register('a@example.com');
       const etag = (await api('GET', `/users/${userUlid}`)).headers.get('ETag');
 
       const changed = await api(
@@ -2866,8 +2930,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
 
     it('returns status 412 for an old ETag, and status 428 without If-Match', async () => {
-      const userUlid = ulid();
-      await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+      const userUlid = await register('a@example.com');
       const etag = (await api('GET', `/users/${userUlid}`)).headers.get('ETag');
       const ifMatch = { 'If-Match': etag };
       await api('PUT', `/users/${userUlid}/email`, { email: 'b@example.com' }, ifMatch);
@@ -2881,8 +2944,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
 
     it('gives the version of the aggregate in the ETag, also after a change of the name', async () => {
-      const userUlid = ulid();
-      await api('POST', '/users', { ulid: userUlid, email: 'a@example.com' });
+      const userUlid = await register('a@example.com');
       await api('PUT', `/users/${userUlid}/name`, { name: 'Ada' });
       const etag = (await api('GET', `/users/${userUlid}`)).headers.get('ETag');
 
@@ -2898,7 +2960,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
     ```
 
-    In the test "returns status 404 for a path ULID that is not valid, and for an unknown user", replace the `expect()` of the `PUT` for an unknown user with this block. Without the header `If-Match`, the route throws a `PreconditionRequiredError` before the handler can find the user:
+    In the test "returns status 404 for a path ULID that is not valid, and for an unknown user", replace the `expect()` of the `PUT` for an unknown user with this block. Without the header `If-Match`, the controller throws a `PreconditionRequiredError` before the handler can find the user:
 
     ```js
     const unknown = await api(
@@ -2910,7 +2972,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     expect(unknown.status).toBe(404);
     ```
 
-    In the test "returns status 400 for a PUT body and a GET query string that are not valid", replace the `PUT` request with this request. Without the header `If-Match`, the route throws a `PreconditionRequiredError` before it validates the body:
+    In the test "returns status 400 for a PUT body and a GET query string that are not valid", replace the `PUT` request with this request. Without the header `If-Match`, the controller throws a `PreconditionRequiredError` before it validates the body:
 
     ```js
     const put = await api(
@@ -2921,11 +2983,22 @@ This recipe needs the result of all recipes before it in the order list. If the 
     );
     ```
 
+    In the test "erases the data of a user" of [Erase personal data](#erase-personal-data), replace the `PUT` request with this request. Without the header `If-Match`, the controller throws a `PreconditionRequiredError` before the handler loads the user. With the header, `load()` throws an error with the code `AGGREGATE_FORGOTTEN`, and the response gets status 410 (D-43):
+
+    ```js
+    const changed = await api(
+      'PUT',
+      `/users/${userUlid}/email`,
+      { email: 'b@example.com' },
+      { 'If-Match': '"1"' },
+    );
+    ```
+
 13. Add the version to each expected result of `getUser()` in the tests. Change these tests. In each item, the first test is a test of the kit:
     - `test/read-models/UsersReadModel.test.js`: "keeps the row of the higher version" (`version: 2`), and "writes the name of a user, and keeps the name of the higher version" (`version: 3`) of [Add a column for a new state](#add-a-column-for-a-new-state).
-    - `test/consumers/10-UsersProjection.test.js`: "keeps the newer email address if an older event comes again" (`version: 2`), "keeps the newer name if the same event or an older event comes again" (`version: 3`), and "deletes the row of a forgotten user, and keeps the row of another aggregate type" (`version: 1`) of [Erase personal data](#erase-personal-data).
+    - `test/consumers/projections/UsersProjection.test.js`: "keeps the newer email address if an older event comes again" (`version: 2`), "keeps the newer name if the same event or an older event comes again" (`version: 3`), and "deletes the row of a forgotten user, and keeps the row of another aggregate type" (`version: 1`) of [Erase personal data](#erase-personal-data).
 
-    For example, in `test/consumers/10-UsersProjection.test.js`:
+    For example, in `test/consumers/projections/UsersProjection.test.js`:
 
     ```js
     expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null, version: 2 });
@@ -3002,17 +3075,18 @@ A read model can contain old data after a response with a 2xx status (D-24). The
 
 ### Remove the example
 
-A project removes the example before it adds its own features. The example is the users feature (D-45, D-52). The recipe obeys the rules for the cron trigger and for empty glob outputs (D-79, D-122).
+A project removes the example before it adds its own features. The example is the users feature, with its API routes and its web route (D-45, D-52). The recipe obeys the rules for the cron trigger and for empty glob outputs (D-79, D-122).
 
 1. Do not change `docs/decisions.md`. It records the kit. It also records the decisions of the example (D-116). See [Read first](#read-first).
 2. Remove the files of the example:
-   - all files in `src/commands/`, `src/queries/`, `src/aggregates/`, `src/events/`, `src/consumers/`, and `src/read-models/`
-   - `src/http/users.js`
-   - `test/aggregates/`, `test/consumers/`, `test/read-models/`, `test/http/users.test.js`, and `test/index.test.js`.
-3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, `src/http/problem.js`, `test/setup.js`, `test/http/problem.test.js`, and `test/http/router.test.js`.
+   - all files in `src/commands/`, `src/queries/`, `src/aggregates/`, `src/events/`, `src/consumers/projections/`, `src/consumers/reactors/`, and `src/read-models/`
+   - the folder `src/http/controllers/`, with `api/users.js` and `web/users.js`
+   - the folder `src/http/routes/`, with `api.js` and `web.js`. A routes function without routes does not use its parameter `router`. Then ESLint fails with the rule `no-unused-vars` (D-83).
+   - `test/aggregates/`, `test/consumers/`, `test/read-models/`, `test/http/controllers/`, and `test/index.test.js`.
+3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, `test/setup.js`, `test/http/router.test.js`, and `test/lib/html.test.js`. `src/lib/` contains the route helpers and the HTML helpers (D-48).
 4. If the project keeps no pair of a kind, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
 5. If the project keeps no consumer, remove the cron trigger and `scheduled()` (D-79). Step 2 removes the cron test. If the project keeps the cron trigger, add the cron test of step 10 of [Add a consumer](#add-a-consumer) (D-86).
-6. Remove the export of `UsersReadModel` from the Worker entry (D-61).
+6. Remove the export of `UsersReadModel` from the Worker entry (D-61). Keep the two patterns of the consumer glob (D-123). A glob output with no files gives no consumer to durable-events.
 
    `src/index.js`, without pairs and without consumers:
 
@@ -3032,10 +3106,14 @@ A project removes the example before it adds its own features. The example is th
      middleware: [logDispatch, background, traceDispatch],
    });
 
-   // durable-events needs the default export of each file (fact 3 of docs/decisions.md).
+   // durable-events needs the default export of each file (fact 3 of docs/decisions.md). The library
+   // sorts the paths of the consumers. Thus each projection runs before each reactor (D-124).
    setupDurableEvents({
      events: import.meta.glob('./events/*.js', { eager: true, import: 'default' }),
-     consumers: import.meta.glob('./consumers/*.js', { eager: true, import: 'default' }),
+     consumers: import.meta.glob(['./consumers/projections/*.js', './consumers/reactors/*.js'], {
+       eager: true,
+       import: 'default',
+     }),
    });
 
    export { EventStore } from 'durable-events';
@@ -3047,23 +3125,45 @@ A project removes the example before it adds its own features. The example is th
    };
    ```
 
-7. Remove the routes of the example from the router (D-47). Keep the options `catch` and `finally` (D-40).
+7. In `src/http/router.js`, remove the imports of `apiRoutes` and `webRoutes`. Remove the calls `apiRoutes(apiRouter);` and `webRoutes(webRouter);` (D-40, D-47). Keep the API router, the web router, and the main router, with their options `catch` and `finally` (D-40). Then each path under `/api` still gets a 404 problem response, and each other path still gets a 404 error page.
 
-   `src/http/router.js`:
+   `src/http/router.js`, the first comment and the imports:
 
    ```js
-   // The router of the API (D-40). This file contains the list of all routes of the API (D-47).
+   // The configuration of the routers (D-40). This file contains no route. Add the API routes to
+   // routes/api.js, and the web routes to routes/web.js (D-47).
+   import { ConcurrencyError } from 'durable-events';
    import { Router } from 'itty-router';
-   import { notFound, toProblem } from './problem.js';
+   import { ZodError } from 'zod';
+   import { DomainRuleError, NotFoundError } from '../lib/errors.js';
+   import { escapeHtml, htmlPage } from '../lib/html.js';
+   import { errorFields } from '../lib/log.js';
+   ```
 
-   export const router = Router({
+   The routers at the end of the file. Keep the other parts of the file:
+
+   ```js
+   // The API router: the routes under /api. Each error gets a problem response (D-40).
+   const apiRouter = Router({
      base: '/api',
-     // Changes each error into a problem response (D-43).
      catch: toProblem,
-     // Router has no default 404. Without this function, the response to a request that no route
-     // handles gets status 500.
+     // Router has no default 404. Without this function, the main router tries the web router.
      finally: [(response) => response ?? notFound()],
    });
+
+   // The web router: each other path. Each error gets an error page (D-40). A file in public/ comes
+   // before the Worker. Thus the web router gets only the paths that match no file (D-78).
+   const webRouter = Router({
+     catch: toErrorPage,
+     // Router has no default 404. Without this function, the response gets status 500.
+     finally: [(response) => response ?? notFoundPage()],
+   });
+
+   // The main router. It sends each request under /api to the API router, and each other request to
+   // the web router (D-40). The pattern /api/* also matches the path /api.
+   export const router = Router();
+   router.all('/api/*', apiRouter.fetch);
+   router.all('*', webRouter.fetch);
    ```
 
 8. In `wrangler.jsonc`, remove the block `triggers` and its comment. Remove the binding `USERS_READ_MODEL` (D-61, D-79).
@@ -3084,20 +3184,20 @@ A project removes the example before it adds its own features. The example is th
 
 11. Run `npx prettier --write wrangler.jsonc`. Then run `npx wrangler types` (D-81).
 12. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
-13. Keep `test/http/problem.test.js` and `test/http/router.test.js`. They do a test of `src/http/problem.js` and of `src/http/router.js`. They do not use the example (D-86).
-14. Remove the rows of the example routes from `public/index.html` (D-78). Keep the header of the table. If the table has no rows, keep an empty `tbody`.
-15. Change each place of `README.md` that names a removed file, class, binding, or route (D-110, D-116). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
+13. Keep `test/http/router.test.js` and `test/lib/html.test.js`. They do a test of `src/http/router.js` and of `src/lib/html.js`. They do not use the example (D-86).
+14. Remove the rows of the example routes from `public/index.html` (D-78). Keep the header of the table. If the table has no rows, keep an empty `tbody`. In the first paragraph, remove the sentence `The example also has a web page.`
+15. Change each place of `README.md` that names a removed file, class, binding, controller, or route (D-110, D-116). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
     - the introduction
     - the sections Quick start, Architecture, Folder layout, and API
     - the sections Admin calls, Enable traces, and Staging environment.
 
-    If the project has a file, class, binding, or route of the same kind, use its name. Else remove the name. If the text has no meaning without the name, remove its sentence, list item, table row, or step. In the section Quick start, this removes steps 4 to 6, and the last sentence of the paragraph after them.
+    If the project has a file, class, binding, controller, or route of the same kind, use its name. Else remove the name. If the text has no meaning without the name, remove its sentence, list item, table row, or step. In the section Quick start, this removes steps 4 to 7, and the last sentence of the paragraph after them.
 
-    Some places describe the example, but do not name a removed file, class, binding, or route. Change these places (D-110, D-116):
+    Some places describe the example, but do not name a removed file, class, binding, controller, or route. Change these places (D-110, D-116):
 
-    - In the introduction, remove the words `the example, ` and the sentence `The example is the users feature (D-45).`
+    - In the introduction, remove the words `the example, ` and the sentence `The example is the users feature (D-45).` Replace the sentence `The section [API](#api) gives its routes.` with `The section [API](#api) gives the routes.`
     - In the section Architecture, replace the flow of the example with the flow of a route of the project. If the project has no route, remove the flow and the sentence before it.
-    - If step 5 removed the cron trigger, remove the words ` or the cron trigger` in the section Architecture.
+    - If step 5 removed the cron trigger, remove the words ` or the cron trigger` in the section Architecture. In the section Staging environment, at the end of step 1, replace `` `exports`, `triggers`, and `observability` `` with `` `exports` and `observability` ``.
     - In the section API, replace `The example has these routes (D-45):` with `The project has these routes:`.
     - In the section Admin calls, remove the sentence `Thus a replay does not send the welcome emails again (D-57).` In the code block of `skip()`, remove the sentence `In the example, each aggregate is a user.`
     - Remove the section Limits of the example. It describes only the example.
@@ -3110,7 +3210,7 @@ A project removes the example before it adds its own features. The example is th
 19. Run `npx prettier --write` for each changed file (D-83, D-119).
 20. Run `npm run check`.
 
-After this recipe, the check script runs two test files. To add the first feature, do the recipes [Add an event](#add-an-event), [Add a command](#add-a-command), and [Add a route](#add-a-route). These recipes change the aggregate `UserAggregateRoot` of the example. For the first aggregate of the project, use the full files of [Add a consumer](#add-a-consumer). These files are `WorkspaceAggregateRoot` in step 3 and its test in step 7. For a command and a route that make a new aggregate, use [Create an aggregate](#create-an-aggregate) and [Create an aggregate with a route](#create-an-aggregate-with-a-route).
+After this recipe, the check script runs two test files: `test/http/router.test.js` and `test/lib/html.test.js`. To add the first feature, do the recipes [Add an event](#add-an-event), [Add a command](#add-a-command), and [Add a route](#add-a-route). These recipes change the aggregate `UserAggregateRoot` of the example. For the first aggregate of the project, use the full files of [Add a consumer](#add-a-consumer). These files are `WorkspaceAggregateRoot` in step 3 and its test in step 7. For a command and a route that make a new aggregate, use [Create an aggregate](#create-an-aggregate) and [Create an aggregate with a route](#create-an-aggregate-with-a-route).
 
 When the project gets the first pair of a kind, add the option of that kind to `Zeg()` again (D-122). Give only the options of the kinds that have a pair. Also replace the comment above `Zeg()` with the comment of the kit (fact 3 of `docs/decisions.md`):
 
@@ -3122,6 +3222,91 @@ Zeg({
   middleware: [logDispatch, background, traceDispatch],
 });
 ```
+
+When the project gets the first API route, make the file `src/http/routes/api.js` again, with the function `apiRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the create route of [Create an aggregate with a route](#create-an-aggregate-with-a-route). For each other API route, do [Add a route](#add-a-route).
+
+`src/http/routes/api.js`:
+
+```js
+// The API routes (D-40, D-47). router.js calls this function with the API router, which has the
+// base path /api. If two routes can match the same path, register the route with the fixed path
+// first (D-47).
+import { registerUserController } from '../controllers/api/users.js';
+
+/** @param {import('itty-router').RouterType} router */
+export function apiRoutes(router) {
+  router.post('/users', registerUserController);
+}
+```
+
+`src/http/router.js`, at the end of the imports:
+
+```js
+import { apiRoutes } from './routes/api.js';
+```
+
+After the block of `apiRouter`:
+
+```js
+apiRoutes(apiRouter);
+```
+
+When the project gets the first web route, make the file `src/http/routes/web.js` again, with the function `webRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the web route of [Add a web route](#add-a-web-route).
+
+`src/http/routes/web.js`:
+
+```js
+// The web routes: the paths outside /api (D-40, D-47). router.js calls this function with the web
+// router. A file in public/ comes before the Worker. Thus a web route cannot use the path of a file
+// in public/, for example / (D-45, D-78).
+import { getUserController } from '../controllers/web/users.js';
+
+/** @param {import('itty-router').RouterType} router */
+export function webRoutes(router) {
+  router.get('/users/:ulid', getUserController);
+}
+```
+
+`src/http/router.js`, at the end of the imports:
+
+```js
+import { webRoutes } from './routes/web.js';
+```
+
+After the block of `webRouter`:
+
+```js
+webRoutes(webRouter);
+```
+
+When the project makes `src/http/routes/` again, add the text of the kit about the routes and the controllers to `README.md` again (D-110). Give only the files and the folders that the project has.
+
+`README.md`, section Architecture, at the end of the item that starts with `A route is an HTTP method`:
+
+```md
+`src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
+```
+
+At the end of the item that starts with `A controller validates the input`:
+
+```md
+The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
+```
+
+In the section Folder layout, after the line of `router.js`:
+
+```text
+    routes/           api.js and web.js: the lists of the routes
+    controllers/      api/ and web/: the controllers of each aggregate type
+```
+
+When the project gets the first route, add a flow of this route to the section Architecture of `README.md` (D-110). Put the flow after the list of the HTTP layer, before the paragraph that starts with `Usually, the consumers run after`. Put this sentence before the flow:
+
+```md
+The flow of a request in the project (D-27):
+```
+
+Give the flow the form of the flow in [Jobs of the libraries](#jobs-of-the-libraries) of this file (D-27). Use the names of the project. For a write route, also show the consumers that run in the same request.
 
 The rules, the recipes, and the flow in [Jobs of the libraries](#jobs-of-the-libraries) of this file use the names of the example as patterns. Do not change these names (D-116).
 
@@ -3211,8 +3396,8 @@ Zeg dispatches each write as a command and each read as a query (D-20). The kit 
 #### Types, errors, and tests
 
 - In JavaScript, the result type of `query()` is `unknown`. Give the result a JSDoc `@type` cast. ([README][zeg-types], [GitHub][zeg-types-gh])
-- `ZegError` has the properties `name`, `code`, and `message`. `toProblem()` gives it status 500 (D-43). ([README][zeg-errors], [GitHub][zeg-errors-gh])
-- To replace a handler in a test, call `Zeg()` with a hand-written glob output (D-89). `test/consumers/50-WelcomeEmailReactor.test.js` is the example. ([README][zeg-why], [GitHub][zeg-fake-handler-gh])
+- `ZegError` has the properties `name`, `code`, and `message`. `toProblem()` and `toErrorPage()` give it status 500 (D-43). ([README][zeg-errors], [GitHub][zeg-errors-gh])
+- To replace a handler in a test, call `Zeg()` with a hand-written glob output (D-89). `test/consumers/reactors/WelcomeEmailReactor.test.js` is the example. ([README][zeg-why], [GitHub][zeg-fake-handler-gh])
 
 ### durable-events
 
@@ -3248,7 +3433,7 @@ durable-events keeps the events of the aggregates, and delivers new events to th
 - Do not keep the state of a request in a consumer. `setupDurableEvents()` makes one instance of each consumer. ([README][de-consumers], [GitHub][de-consumers-gh])
 - Make each consumer safe to run again for the same event. The library delivers each event at least one time. ([README][de-delivery], [GitHub][de-delivery-gh])
 - Do not make a consumer depend on the order of the calls. A consumer can get an older event after a newer event. ([README][de-consumers], [GitHub][de-consumers-gh])
-- Give all consumer file numbers the same count of digits. The library sorts the paths by character code. ([README][de-consumers], [GitHub][de-consumers-gh])
+- The library sorts the paths of the consumers by character code. The README puts numbers in the file names for the order. The kit uses the folders `projections/` and `reactors/` for the order, and no numbers (D-124). ([README][de-consumers], [GitHub][de-consumers-gh])
 - In a consumer for an outside effect, do not read a read model that an earlier consumer writes. Use the payload of the event. ([README][de-consumers], [GitHub][de-consumers-gh])
 - Give each consumer its own class name. Error messages name a consumer by its class name. ([README][de-consumers], [GitHub][de-consumers-gh])
 - After a `ConsumerError` from `save()`, do not run the command again. The event store contains the events (D-44). ([README][de-errors], [GitHub][de-errors-gh])
@@ -3259,7 +3444,7 @@ durable-events keeps the events of the aggregates, and delivers new events to th
 - If a reactor makes a new aggregate, give the new aggregate the ULID of the event (D-59). ([README][de-reactor], [GitHub][de-reactor-gh])
 - In the handler of the follow-up command, return after a `ConcurrencyError` or an error with the code `AGGREGATE_FORGOTTEN` (D-59). ([README][de-reactor], [GitHub][de-reactor-gh])
 - In the reactor, catch a `ConsumerError` of the new aggregate (D-59). Write `error.toJSON()` to the log (D-72). ([README][de-reactor], [GitHub][de-reactor-gh])
-- Let the end user send the ULID of a new aggregate. Then a repeated create request gets a `ConcurrencyError` (D-34, D-36). ([README][de-create], [GitHub][de-create-gh])
+- The kit has no protection against a repeated create request (D-36). The pattern of the README needs the ULID of the new aggregate from the end user. If a project needs this protection, ask the person (D-34, D-36). ([README][de-create], [GitHub][de-create-gh])
 - To stop lost updates, use the `ETag` and `If-Match` headers (D-73). ([README][de-lost], [GitHub][de-lost-gh])
 
 #### Personal data and forget()

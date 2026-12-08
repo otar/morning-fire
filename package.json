@@ -2,7 +2,7 @@
   "name": "morning-fire",
   "version": "0.0.0",
   "private": true,
-  "description": "A starter kit for Cloudflare Workers in JavaScript, with Zeg, zod, durable-events, and durable-migrations.",
+  "description": "A starter kit for Cloudflare Workers in JavaScript, with itty-router, Zeg, zod, durable-events, and durable-migrations.",
   "license": "MIT",
   "type": "module",
   "engines": {

@@ -7,7 +7,10 @@
   </head>
   <body>
     <h1>morning-fire</h1>
-    <p>A starter kit for Cloudflare Workers. The JSON API is under <code>/api</code>.</p>
+    <p>
+      A starter kit for Cloudflare Workers. The JSON API is under <code>/api</code>. The example
+      also has a web page.
+    </p>
     <table>
       <thead>
         <tr>
@@ -19,7 +22,7 @@
       <tbody>
         <tr>
           <td><code>POST /api/users</code></td>
-          <td><code>{ "email": "...", "ulid": "..." }</code> (the ULID is optional)</td>
+          <td><code>{ "email": "..." }</code></td>
           <td>201 <code>{ "ulid": "..." }</code></td>
         </tr>
         <tr>
@@ -37,11 +40,17 @@
           <td>none</td>
           <td>200 <code>{ "users": [...], "next": "..." }</code></td>
         </tr>
+        <tr>
+          <td><code>GET /users/:ulid</code></td>
+          <td>none</td>
+          <td>200, an HTML page with the email address</td>
+        </tr>
       </tbody>
     </table>
     <p>
-      Each response for an error has the content type <code>application/problem+json</code> (RFC
-      9457).
+      Each response for an error of an API route has the content type
+      <code>application/problem+json</code> (RFC 9457). An error of a web route gets an HTML error
+      page.
     </p>
   </body>
 </html>
