@@ -86,7 +86,7 @@ export default defineConfig([
         },
         {
           selector:
-            ":not(MemberExpression[property.name='uppercase']) > CallExpression[callee.property.name='ulid']:matches([callee.object.name='z'], [callee.object.type='CallExpression'])",
+            ":not(MemberExpression[property.name='uppercase']) > CallExpression[callee.property.name='ulid']:matches([callee.object.name='z'], [callee.object.callee.object.name='z'][callee.object.callee.property.name='string'])",
           message:
             'Write z.ulid().uppercase(). z.ulid() also accepts small letters, and the read model compares the bytes of the ULIDs (D-35).',
         },
@@ -103,7 +103,7 @@ export default defineConfig([
         {
           selector: "MemberExpression[object.name=/^(vi|vitest)$/][property.name='resetModules']",
           message:
-            'Do not use vi.resetModules(). A reset makes new class objects, and then instanceof fails (D-89).',
+            'Do not use vi.resetModules or vitest.resetModules. A reset makes new class objects, and then instanceof fails (D-89).',
         },
         {
           selector: "CallExpression[callee.name='html']",
