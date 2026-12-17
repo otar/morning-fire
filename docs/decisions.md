@@ -49,7 +49,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
-- **Recipe:** a section of `README.md` or `AGENTS.md` that gives the steps or the code for one task. This is not the Zeg term "recipe".
+- **Recipe:** a section of `README.md`, or a file in `docs/recipes/`, that gives the steps or the code for one task. This is not the Zeg term "recipe".
 - **Script:** an npm script in `package.json`, for example `check`. The word "command" alone means only a Zeg command. "Shell command" is a separate term.
 - **Shell command:** a command line that is not an npm script, for example `npx wrangler types`.
 - **Check script:** `npm run check` (D-82).
@@ -62,12 +62,12 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Scope
 
-- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
+- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 - **D-02** The kit uses these libraries and tools: Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router.
 - **D-03** The kit has no TypeScript source files. All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-80). **(detail)** One generated declaration file, `worker-configuration.d.ts`, is in the repository (D-81).
-- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
+- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
 
-  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` (D-111). A rule for people is in `README.md` (D-110).
+  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-111). A rule for people is in `README.md` (D-110).
 
 - **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
 - **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
@@ -465,7 +465,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Documentation
 
-- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are in `AGENTS.md`, and `README.md` links to them (D-112).
+- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
 
   A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
 
@@ -474,33 +474,36 @@ To change a decision, change this file first. Then change the documents and the 
   - the scripts
   - the jobs of the libraries (D-20)
   - a checklist of rules
-  - step-by-step recipes (D-112)
+  - a table of the recipe files (D-112)
   - the definition of done (D-82)
   - a list of forbidden actions
   - a digest of the library rules (D-113).
-- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `AGENTS.md` after the recipe "remove the example". **(detail)** The recipes in `AGENTS.md` are:
-  - add a command
-  - add a query
-  - add an event
-  - add a consumer (with the rules of D-59)
-  - add a read-model class
-  - add a migration
-  - add a route
-  - change an event, with an upcaster and `formerNames` (D-73)
-  - erase personal data with `forget()` (D-73)
-  - guard against lost updates with `ETag` and `If-Match` (D-73)
-  - remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
+
+  Each recipe is a file in `docs/recipes/`. An agent reads a recipe file only for its task. The reason: `CLAUDE.md` imports `AGENTS.md`, thus each session loads all of `AGENTS.md` (D-115). Before round 19, the recipes were two thirds of `AGENTS.md`, and a usual task used one or two recipes. The library digest stays in `AGENTS.md`.
+
+- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `docs/recipes/` after the recipe "remove the example". **(detail)** The recipe files in `docs/recipes/` are:
+  - `add-a-command.md`: add a command
+  - `add-a-query.md`: add a query
+  - `add-an-event.md`: add an event
+  - `add-a-consumer.md`: add a consumer (with the rules of D-59)
+  - `add-a-read-model-class.md`: add a read-model class
+  - `add-a-migration.md`: add a migration
+  - `add-a-route.md`: add a route
+  - `change-an-event.md`: change an event, with an upcaster and `formerNames` (D-73)
+  - `erase-personal-data.md`: erase personal data with `forget()` (D-73)
+  - `guard-against-lost-updates.md`: guard against lost updates with `ETag` and `If-Match` (D-73)
+  - `remove-the-example.md`: remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md`, the recipe files in `docs/recipes/`, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.
   - If only the npm process stops (`npm run dev`, `npm run preview`, `npx`, or `npm exec`), the Node.js process of Vite and the `workerd` process continue to run.
   - To stop `vite dev` or `vite preview`, send SIGTERM to the process group, or to the Node.js process of Vite.
   - After a SIGKILL to the Node.js process of Vite, also stop the `workerd` process.
-- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
+- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 
 ## Folder layout
 
@@ -526,6 +529,7 @@ To change a decision, change this file first. Then change the documents and the 
     lib/                html.js: the HTML helpers
   test/                 the same folders as src/
   docs/decisions.md     this file
+  docs/recipes/         one file for each recipe (D-111)
   ```
 
 - **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
@@ -749,3 +753,4 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The ESLint rule `no-restricted-syntax` finds six mistakes that no tool found before: `request.json()` without `.catch()`, `z.ulid()` without `.uppercase()`, a wrong error code, a subclass of `EventStore`, `vi.resetModules()`, and a call of `html()` as a function (D-35, D-37, D-41, D-84).
   - The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`. Each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs the tests in watch mode (D-81, D-82).
   - `public/index.html` has no table of the routes. It refers to the section API of `README.md`. Thus a change of a route changes one table, not two (D-78).
+  - The recipes moved from `AGENTS.md` to `docs/recipes/`, one file for each recipe. `AGENTS.md` keeps a table of the recipe files. Thus each session loads one third of the text that it loaded before (D-111, D-112).

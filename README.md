@@ -13,7 +13,7 @@ The kit uses these libraries and tools (D-02):
 
 All source files and test files are JavaScript files. TypeScript only does a type check of the JavaScript (D-03, D-80).
 
-This file is for people (D-110). `AGENTS.md` is for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
+This file is for people (D-110). `AGENTS.md` and the recipe files in `docs/recipes/` are for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
 
 ## Quick start
 
@@ -191,6 +191,7 @@ src/
   lib/                html.js: the HTML helpers
 test/                 the same folders as src/
 docs/decisions.md     the decisions of the kit
+docs/recipes/         the recipes of AGENTS.md, one file for each task
 ```
 
 The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
@@ -361,7 +362,7 @@ This recipe deploys the Worker from a GitHub Actions workflow. The workflow runs
 
 ## Recipes
 
-A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are in `AGENTS.md`. See [Rules for both groups](#rules-for-both-groups).
+A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are files in `docs/recipes/`. See [Rules for both groups](#rules-for-both-groups).
 
 ### Admin calls
 
@@ -623,7 +624,7 @@ To update one of the three libraries to a new commit:
 
 3. Run the check script.
 4. Change the version list in [Versions](#versions) (D-13).
-5. `AGENTS.md` and this file link to the docs of the library at the commit SHA (D-113). `AGENTS.md` also gives the SHA in the sentence "The kit pins commit" of each library. Change the SHA in these links and in this sentence.
+5. `AGENTS.md`, the recipe files in `docs/recipes/`, and this file link to the docs of the library at the commit SHA (D-113). `AGENTS.md` also gives the SHA in the sentence "The kit pins commit" of each library. Change the SHA in these links and in this sentence.
 6. Do not change the table of D-10 in `docs/decisions.md`. It records the kit (D-116).
 
 To update a tool, or `zod`, or `itty-router`, to a new version:
@@ -699,12 +700,12 @@ A project starts with the name `morning-fire` (D-06). To rename a project:
 
 ## Rules for both groups
 
-Each rule for both groups, people and coding agents, is in `AGENTS.md` (D-04). Before you change the code or deploy the Worker, read these rules:
+Each rule for both groups, people and coding agents, is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-04). Before you change the code or deploy the Worker, read these rules:
 
 - Before the first deploy to production, select the event store instances (D-55): [AGENTS.md, Rules for both groups](AGENTS.md#rules-for-both-groups).
-- Erase personal data with `forget()` (D-73): [AGENTS.md, Erase personal data](AGENTS.md#erase-personal-data).
-- Change an event with an upcaster and `formerNames` (D-73): [AGENTS.md, Change an event](AGENTS.md#change-an-event).
-- Guard against lost updates with `ETag` and `If-Match` (D-73): [AGENTS.md, Guard against lost updates](AGENTS.md#guard-against-lost-updates).
+- Erase personal data with `forget()` (D-73): [docs/recipes/erase-personal-data.md](docs/recipes/erase-personal-data.md).
+- Change an event with an upcaster and `formerNames` (D-73): [docs/recipes/change-an-event.md](docs/recipes/change-an-event.md).
+- Guard against lost updates with `ETag` and `If-Match` (D-73): [docs/recipes/guard-against-lost-updates.md](docs/recipes/guard-against-lost-updates.md).
 - Do not roll back past a deploy that stored new events (D-91): [AGENTS.md, Rollbacks](AGENTS.md#rollbacks).
 
 ## Versions
