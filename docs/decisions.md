@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in eighteen rounds of questions from 2026-12-05 to 2026-12-08. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`.
+The owner made the decisions in nineteen rounds of questions from 2026-12-05 to 2026-12-17. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -424,7 +424,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## CI and deploy
 
-- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push and each pull request. **(detail)** It uses the Node.js version of `.nvmrc`.
+- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. A new run for the same branch or the same pull request stops the older run. A push to a branch without a pull request starts no run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`.
 - **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
   - a new event class before the code that records it
   - a new RPC method, or a new property of a return value, before the code that uses it
@@ -734,3 +734,5 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The field `engines.node` is `^24.14.0 || >=26.0.0`. Before, it was `^22.13.0 || ^24.0.0 || >=26.0.0`. Node.js 22 and Node.js 24.0 to 24.13 refuse an import that starts with `#/` (D-14, fact 35).
   - The Worker entry has the path `#/index.js`. No ESLint rule blocks this path (D-127).
   - The term Import alias changed. Facts 28 and 29 changed. Fact 35 is new.
+- Revision 9, 2026-12-17: the answers of round 19. The changes:
+  - CI runs on each push to `main` and on each pull request. A new run for the same branch or the same pull request stops the older run (D-90).

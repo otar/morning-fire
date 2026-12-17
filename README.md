@@ -96,7 +96,7 @@ Run each script with `npm run <name>`.
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
-The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push and each pull request (D-90).
+The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). A new run for the same branch or the same pull request stops the older run. A push to a branch without a pull request starts no run. If the main branch of your project has a different name, change the name in `check.yml`.
 
 ## Architecture
 
