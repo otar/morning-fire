@@ -4,7 +4,7 @@ The stored events do not change, except when `forget()` erases a payload. durabl
 
 The current version of an event class is the number of its upcasters plus 1. The event store keeps this version with each event. For a stored event, the library runs only the upcasters after its stored version.
 
-The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It also renames the field `name` to `displayName`. The example applies after the recipes [Add an event](add-an-event.md), [Add a command](add-a-command.md), and [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state). To change an event that the kit has, replace the names of the example with your names.
+The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It also renames the field `name` to `displayName`. The example applies after the recipes [Add an event](add-an-event.md) and [Add a command](add-a-command.md). It also applies after the part [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state) of the recipe [Add a migration](add-a-migration.md). To change an event that the kit has, replace the names of the example with your names.
 
 1. If the event gets a new name, rename the file with `git mv`, for example `git mv src/events/UserNameChanged.js src/events/UserDisplayNameChanged.js`. If git does not track the file, use `mv`. Examples are a new file that is not in a commit, and a project that is not a git repository.
 2. Give the class the new name of the file (D-120). Add the old class name to `static formerNames` (D-50). Then the stored events with the old name load as the renamed class.
@@ -40,7 +40,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
    }
    ```
 
-9. Search the whole project for the old class name: `src/`, `test/`, `README.md`, and `docs/`. Change each place that you find, also in the comments. Keep the old name only in `static formerNames`. For example: `grep -rn UserNameChanged src test README.md docs`.
+9. Search `src/`, `test/`, `README.md`, and `docs/decisions.md` for the old class name. Change each place that you find, also in the comments. Keep the old name only in `static formerNames`. Do not change the recipe files in `docs/recipes/` (D-116). For example: `grep -rn UserNameChanged src test README.md docs/decisions.md`.
 10. If the event gets a new field, give the field in each place that makes the event:
     - the aggregate method
     - each test that calls the constructor.

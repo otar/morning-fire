@@ -312,7 +312,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-56** **(detail)** `UsersProjection` writes each user event to `UsersReadModel`. Each write has a version guard. Thus an event that comes again, or an older event, changes nothing.
 - **D-57** `WelcomeEmailReactor` dispatches `SendWelcomeEmail` for each `UserRegistered`. It has `static replay = false`. It gives `event.meta.eventUlid` as the idempotency key in the message.
 - **D-58** `SendWelcomeEmailHandler` only writes a log line, because the kit has no email service. It is the handler for an outside effect of D-22. Thus it uses no aggregate.
-- **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The `AGENTS.md` recipe "add a consumer" (D-112) gives these rules.
+- **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The recipe file `docs/recipes/add-a-consumer.md` gives these rules (D-112).
 
 ## Read models
 
@@ -479,7 +479,7 @@ To change a decision, change this file first. Then change the documents and the 
   - a list of forbidden actions
   - a digest of the library rules (D-113).
 
-  Each recipe is a file in `docs/recipes/`. An agent reads a recipe file only for its task. The reason: `CLAUDE.md` imports `AGENTS.md`, thus each session loads all of `AGENTS.md` (D-115). Before round 19, the recipes were two thirds of `AGENTS.md`, and a usual task used one or two recipes. The library digest stays in `AGENTS.md`.
+  Each recipe is a file in `docs/recipes/`. An agent reads a recipe file only for its task. The reason: `CLAUDE.md` imports `AGENTS.md`. Thus each session loads all of `AGENTS.md` (D-115). Before round 19, the recipes were two thirds of `AGENTS.md`, and a usual task used one or two recipes. The library digest stays in `AGENTS.md`.
 
 - **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `docs/recipes/` after the recipe "remove the example". **(detail)** The recipe files in `docs/recipes/` are:
   - `add-a-command.md`: add a command
@@ -496,7 +496,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md`, the recipe files in `docs/recipes/`, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md` and the flow in its section "Jobs of the libraries" use the names of the example as patterns. The recipe files in `docs/recipes/` also use these names. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.

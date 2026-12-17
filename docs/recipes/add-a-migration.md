@@ -349,7 +349,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
    expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null });
    ```
 
-9. Change the response bodies in the section API of `README.md` (D-110).
+9. Change the response bodies in the sections API, Quick start, and Architecture of `README.md` (D-110).
 
    `README.md`, section API, the row of `GET /api/users/:ulid` in the table:
 

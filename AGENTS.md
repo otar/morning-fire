@@ -350,7 +350,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Give each migration a descriptive snake_case name, for example `create_users` (D-64).
 - In the read-model test, keep the constant `migrationNames` with the name of each migration, in order. When you add a migration, add its name at the end (D-86).
 - Obey all rules of the section [durable-migrations](#durable-migrations) (D-64).
-- If a read model needs a new state of an aggregate, do the recipe [Add a column for a new state](docs/recipes/add-a-migration.md#add-a-column-for-a-new-state) (D-56, D-64).
+- If a read model needs a new state of an aggregate, do the part [Add a column for a new state](docs/recipes/add-a-migration.md#add-a-column-for-a-new-state) of the recipe [Add a migration](docs/recipes/add-a-migration.md) (D-56, D-64).
 - If a read model gives the `ETag`, write the version of each event of the aggregate into it (D-73).
 - If an event changes no column of such a read model, write only its version, with the version guard (D-56, D-73).
 
@@ -362,7 +362,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 #### Static assets
 
 - If you add, change, or remove a route, change the section API of `README.md` (D-110). Obey this rule for an API route and for a web route (D-45).
-- If a route changes the body of a response that exists, change the column Success of that route in the section API of `README.md` (D-110).
+- If a route changes the body of a response that exists, change the column Success of that route (D-110). This column is in the section API of `README.md`.
 - If a change makes a request or a response in `README.md` false, change it. Examples are in the sections Quick start and Architecture (D-110, D-116).
 - Do not add a table of the routes to `public/index.html`. The section API of `README.md` is the only table of the routes (D-78).
 

@@ -193,7 +193,7 @@ src/
   lib/                html.js: the HTML helpers
 test/                 the same folders as src/
 docs/decisions.md     the decisions of the kit
-docs/recipes/         the recipes of AGENTS.md, one file for each task
+docs/recipes/         the recipe files that AGENTS.md lists
 ```
 
 The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
