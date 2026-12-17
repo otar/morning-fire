@@ -434,7 +434,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## CI and deploy
 
-- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`. The concurrency group of a run is the number of the pull request. For a push to `main`, it is the commit SHA. Thus a second push to `main` does not stop the run of the first push.
+- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`. The concurrency group of a run contains the number of the pull request. For a push to `main`, it contains the commit SHA. Thus a second push to `main` does not stop the run of the first push.
 - **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
   - a new event class before the code that records it
   - a new RPC method, or a new property of a return value, before the code that uses it

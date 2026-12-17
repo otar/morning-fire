@@ -8,7 +8,7 @@ A controller does not load an aggregate (D-21). Thus the `ETag` comes from the r
 
 This recipe needs the result of all recipes before it in the order list. If the project did not do some of these recipes, obey these rules:
 
-- If the project did not do [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state), remove `name` from steps 4, 9, 11, 12, and 13. In step 12, do not change the two tests of that recipe.
+- If the project did not do [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state), remove `name` from steps 4, 9, 11, 12, and 13. In step 12, do not change the two tests of that part.
 - If the project did not do [Erase personal data](erase-personal-data.md), do not change the tests of that recipe. Steps 11 and 12 name these tests.
 - If the project has no route `PUT /api/users/:ulid/name` of [Add a route](add-a-route.md), do not add the third test of step 11.
 - In step 12, always change the two tests of the kit.
