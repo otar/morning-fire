@@ -434,7 +434,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## CI and deploy
 
-- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. A new run for the same branch or the same pull request stops the older run. A push to a branch without a pull request starts no run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`.
+- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`. The concurrency group of a run is the number of the pull request. For a push to `main`, it is the commit SHA. Thus a second push to `main` does not stop the run of the first push.
 - **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
   - a new event class before the code that records it
   - a new RPC method, or a new property of a return value, before the code that uses it
@@ -749,7 +749,7 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The Worker entry has the path `#/index.js`. No ESLint rule blocks this path (D-127).
   - The term Import alias changed. Facts 28 and 29 changed. Fact 35 is new.
 - Revision 9, 2026-12-17: the answers of round 19. The changes:
-  - CI runs on each push to `main` and on each pull request. A new run for the same branch or the same pull request stops the older run (D-90).
+  - CI runs on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run (D-90).
   - The ESLint rule `no-restricted-syntax` finds six mistakes that no tool found before: `request.json()` without `.catch()`, `z.ulid()` without `.uppercase()`, a wrong error code, a subclass of `EventStore`, `vi.resetModules()`, and a call of `html()` as a function (D-35, D-37, D-41, D-84).
   - The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`. Each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs the tests in watch mode (D-81, D-82).
   - `public/index.html` has no table of the routes. It refers to the section API of `README.md`. Thus a change of a route changes one table, not two (D-78).

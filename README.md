@@ -98,7 +98,7 @@ Run each script with `npm run <name>`.
 | `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. Run it before the check script (D-82). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
-The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). A new run for the same branch or the same pull request stops the older run. A push to a branch without a pull request starts no run. If the main branch of your project has a different name, change the name in `check.yml`.
+The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. If the main branch of your project has a different name, change the name in `check.yml`.
 
 ## Architecture
 
