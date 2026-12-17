@@ -182,7 +182,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
   3. Make the message with `new`. Put all request data that the handler needs into the message (D-26, D-33). Write `request.params.ulid` inline in the message, with no local constant (D-48).
   4. For a write, call `command()`. For a read, call `query()`. Do not catch an error in the controller. The option `catch` of the router changes each error into a response (D-40, D-48).
   5. Return the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-128).
-- Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` (D-37, D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake.
+- Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` directly after it (D-37, D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake.
 - A different rule applies if the handler of a route does not load the aggregate of the path ULID and does not read its row. In the controller of such a route, call `isUlid()` of durable-events. If the value is not a ULID, throw an Error with the code `NOT_FOUND` (D-35). The kit has no such route.
 - Do not load an aggregate in a controller (D-21).
 - Do not read a read model in a controller (D-21).
@@ -224,7 +224,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - If you add an error code, add it to D-41 and to the table of D-43 in `docs/decisions.md` (D-41, D-43).
 - If you add an error code, add it to the table of the section "Status of each error" of `README.md` (D-110).
 - If you add an error code, add its test to `test/http/router.test.js` (D-86).
-- If you add an error code, add it to the list of error codes in the third selector of the ESLint rule `no-restricted-syntax` in `eslint.config.js` (D-41, D-84). Else ESLint refuses the error code.
+- If you add an error code, add it to the list of error codes in `eslint.config.js` (D-41, D-84). Else ESLint refuses the error code. The list is in the third selector of the ESLint rule `no-restricted-syntax`.
 - Do not add a branch for `SyntaxError` to `describeError()` (D-37).
 - For status 500, do not put the text of the error into `detail` (D-43).
 - In a request, write an error to the log only in `toProblem()` or in `toErrorPage()` (D-72). Do not write an error to the log in a controller.
@@ -409,7 +409,13 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Keep the ESLint rule `sort-keys` off (D-83).
 - Correct each ESLint warning. One warning makes the check script fail (D-84).
 - ESLint forbids an import that starts with `../` and an import of the form `./folder/file.js` (D-84, D-127). Use the import alias.
-- The ESLint rule `no-restricted-syntax` finds six mistakes: `request.json()` without `.catch()`, `z.ulid()` without `.uppercase()`, a wrong error code, a subclass of `EventStore`, `vi.resetModules()`, and a call of `html()` as a function (D-84). Each selector finds only the usual form of its mistake.
+- The ESLint rule `no-restricted-syntax` finds six mistakes (D-84). Each selector finds only the usual form of its mistake. The six mistakes are:
+  - `request.json()` or `req.json()` without `.catch()` directly after it
+  - `z.ulid()` or `z.string().ulid()` without `.uppercase()` directly after it
+  - a wrong error code
+  - a subclass of `EventStore`
+  - `vi.resetModules` or `vitest.resetModules`
+  - a call of `html()` as a function.
 - Use the Prettier layout of `.prettierrc.json`: a line width of 100, single quotes, and trailing commas (D-83).
 - Accept the layout that Prettier gives to a template with the tag `html` (D-128).
 - Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117).

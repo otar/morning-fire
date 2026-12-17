@@ -186,7 +186,7 @@ To change a decision, change this file first. Then change the documents and the 
   - A request with a path value that is not a ULID dispatches the message. Thus `logDispatch` writes one log line for it (D-72). A `GET` request of this type also calls one RPC method of the read-model class.
   - zod validates the body before the handler loads the aggregate. A write request can have a body that is not valid and a path value that is not a ULID. Thus such a request gets status 400, not status 404.
 
-  `isUlid()` accepts only capital letters. A read model compares the bytes of the ULIDs. Thus a ULID with small letters in a query string is not valid. A ULID that is not valid gets the issue code `invalid_format`. One value can get two issues: `Invalid ULID` and `Invalid uppercase` (fact 31). The ESLint rule `no-restricted-syntax` finds a call `.ulid()` without `.uppercase()` directly after it (D-84). One route test of the kit is a second protection (D-86).
+  `isUlid()` accepts only capital letters. A read model compares the bytes of the ULIDs. Thus a ULID with small letters in a query string is not valid. A ULID that is not valid gets the issue code `invalid_format`. One value can get two issues: `Invalid ULID` and `Invalid uppercase` (fact 31). The ESLint rule `no-restricted-syntax` finds a call `z.ulid()` or `z.string().ulid()` without `.uppercase()` directly after it (D-84). One route test of the kit is a second protection (D-86).
 
 - **D-36** The kit has no protection against a repeated create request. The controller makes a new ULID for each request (D-34). Thus a repeated request makes a second aggregate. `RegisterUserHandler` only calls `start()`, `register()`, and `save()`. **(detail)** After a response with status 202, the event store contains the user (D-44). Thus the end user does not send the request again. A project that must accept a repeated create request can use the pattern of the durable-events README, section "A create request that comes again".
 
@@ -381,10 +381,10 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. Thus ESLint finds two migrations with the same name (D-64). The rule `sort-keys` is off. The reason: sorted object keys in the object literal of the migrations change the order of the migrations. Then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg. Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout (D-128).
 - **D-84** The ESLint rule `no-restricted-syntax` finds six mistakes. Before round 19, only a test or a review found these mistakes:
   - `request.json()` or `req.json()` without `.catch()` directly after it (D-37)
-  - a call `.ulid()` without `.uppercase()` directly after it (D-35)
+  - a call `z.ulid()` or `z.string().ulid()` without `.uppercase()` directly after it (D-35)
   - an error code that is not an error code of the kit, in the form `Object.assign(new Error('...'), { code: '...' })` (D-41)
   - a subclass of `EventStore` (D-54)
-  - a call of `vi.resetModules()` (D-89)
+  - a use of `vi.resetModules` or `vitest.resetModules`, also without a call (D-89)
   - a call of `html()` as a function, not as the tag of a template literal (D-128).
 
   Each selector of the rule finds only the usual form of its mistake. For example, it does not find an error code in a variable. The third selector contains the list of the error codes of the kit. A project adds each new error code to this list (D-41, D-116).
@@ -750,7 +750,7 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The term Import alias changed. Facts 28 and 29 changed. Fact 35 is new.
 - Revision 9, 2026-12-17: the answers of round 19. The changes:
   - CI runs on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run (D-90).
-  - The ESLint rule `no-restricted-syntax` finds six mistakes that no tool found before: `request.json()` without `.catch()`, `z.ulid()` without `.uppercase()`, a wrong error code, a subclass of `EventStore`, `vi.resetModules()`, and a call of `html()` as a function (D-35, D-37, D-41, D-84).
+  - The ESLint rule `no-restricted-syntax` finds six mistakes that only a test or a review found before (D-35, D-37, D-41, D-84). D-84 gives the six mistakes.
   - The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`. Each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs the tests in watch mode (D-81, D-82).
   - `public/index.html` has no table of the routes. It refers to the section API of `README.md`. Thus a change of a route changes one table, not two (D-78).
   - The recipes moved from `AGENTS.md` to `docs/recipes/`, one file for each recipe. `AGENTS.md` keeps a table of the recipe files. Thus each session loads one third of the text that it loaded before (D-111, D-112).

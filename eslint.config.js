@@ -86,7 +86,7 @@ export default defineConfig([
         },
         {
           selector:
-            ":not(MemberExpression[property.name='uppercase']) > CallExpression[callee.property.name='ulid']",
+            ":not(MemberExpression[property.name='uppercase']) > CallExpression[callee.property.name='ulid']:matches([callee.object.name='z'], [callee.object.type='CallExpression'])",
           message:
             'Write z.ulid().uppercase(). z.ulid() also accepts small letters, and the read model compares the bytes of the ULIDs (D-35).',
         },
@@ -94,14 +94,14 @@ export default defineConfig([
           selector:
             "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE)$/])",
           message:
-            'This code is not an error code of the kit. An error with a wrong code gets status 500. To add an error code, add it to this selector (D-41).',
+            'This code is not an error code of the kit (D-41). For an error code of durable-events in a test, use new DurableEventsError(code, text). To add an error code to the kit, add it to this selector.',
         },
         {
           selector: ":matches(ClassDeclaration, ClassExpression)[superClass.name='EventStore']",
           message: 'Do not write a subclass of EventStore. It can break the library (D-54).',
         },
         {
-          selector: "CallExpression[callee.object.name='vi'][callee.property.name='resetModules']",
+          selector: "MemberExpression[object.name=/^(vi|vitest)$/][property.name='resetModules']",
           message:
             'Do not use vi.resetModules(). A reset makes new class objects, and then instanceof fails (D-89).',
         },
