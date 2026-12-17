@@ -95,8 +95,10 @@ Run each script with `npm run <name>`.
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does the type check (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` again (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
-| `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. Run it before the check script (D-82). |
+| `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. If ESLint finds an error that it cannot correct, the script stops before Prettier. Run it before the check script (D-82). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
+
+Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file. If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is the cause. Then do the steps of the section [Secrets](#secrets) (D-81, D-93).
 
 The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. If the main branch of your project has a different name, change the name in `check.yml`.
 

@@ -64,7 +64,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 | `preview` | `vite preview` | Runs the build output locally. Run `npm run build` first. |
 | `deploy` | `vite build && wrangler deploy` | Builds and deploys the Worker. The deploy is a task for people. `README.md` gives the steps (D-04, D-91). |
 | `test` | `vitest run` | Runs the tests in workerd (D-85). |
-| `test:watch` | `vitest` | Runs the tests in workerd, and runs them again after each change of a file (D-82, D-85). |
+| `test:watch` | `vitest` | Runs the tests in workerd, and runs them again after each change of a file (D-82, D-85). In the session of a coding agent, in CI, and without a terminal, Vitest runs the tests one time. |
 | `coverage` | `vitest run --coverage` | Writes a coverage report with Istanbul. The check script does not run it (D-87). |
 | `lint` | `eslint --max-warnings 0 .` | Runs ESLint. One warning makes the script fail (D-84). |
 | `format` | `prettier --write .` | Formats all files, also the Markdown files (D-119). |
@@ -72,11 +72,12 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does a type check of the JavaScript files with their JSDoc types (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` from `wrangler.jsonc` (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` and with the workerd version (D-81). |
-| `fix` | `wrangler types && eslint --fix . && prettier --write .` | Writes `worker-configuration.d.ts`, corrects the ESLint problems that ESLint can correct, and formats all files (D-81, D-82, D-83, D-119). If ESLint finds a problem that it cannot correct, the script stops before Prettier. |
+| `fix` | `wrangler types && eslint --fix . && prettier --write .` | Writes `worker-configuration.d.ts`, corrects the ESLint problems that ESLint can correct, and formats all files (D-81, D-82, D-83, D-119). If ESLint finds an error that it cannot correct, the script stops before Prettier. |
 | `check` | `npm run lint && npm run format:check && npm run types:check && npm run typecheck && npm run test && npm run build` | The check script (D-82). |
 
 - After you write or change files, run `npm run fix` (D-82, D-83, D-119).
 - `npm run fix` also writes `worker-configuration.d.ts` again. This step is necessary after a change of `wrangler.jsonc` and after an update of `wrangler` (D-81).
+- Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file (D-93). If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is the cause. Then do the steps of the section Secrets of `README.md` (D-81, D-93).
 - To run one test file, give its path to Vitest, for example `npx vitest run test/aggregates/UserAggregateRoot.test.js`.
 
 #### The dev server and vite preview
