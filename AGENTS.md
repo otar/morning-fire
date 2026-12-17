@@ -64,6 +64,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 | `preview` | `vite preview` | Runs the build output locally. Run `npm run build` first. |
 | `deploy` | `vite build && wrangler deploy` | Builds and deploys the Worker. The deploy is a task for people. `README.md` gives the steps (D-04, D-91). |
 | `test` | `vitest run` | Runs the tests in workerd (D-85). |
+| `test:watch` | `vitest` | Runs the tests in workerd, and runs them again after each change of a file (D-82, D-85). |
 | `coverage` | `vitest run --coverage` | Writes a coverage report with Istanbul. The check script does not run it (D-87). |
 | `lint` | `eslint --max-warnings 0 .` | Runs ESLint. One warning makes the script fail (D-84). |
 | `format` | `prettier --write .` | Formats all files, also the Markdown files (D-119). |
@@ -71,11 +72,12 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does a type check of the JavaScript files with their JSDoc types (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` from `wrangler.jsonc` (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` and with the workerd version (D-81). |
+| `fix` | `wrangler types && eslint --fix . && prettier --write .` | Writes `worker-configuration.d.ts`, corrects the ESLint problems that ESLint can correct, and formats all files (D-81, D-82, D-83, D-119). If ESLint finds a problem that it cannot correct, the script stops before Prettier. |
 | `check` | `npm run lint && npm run format:check && npm run types:check && npm run typecheck && npm run test && npm run build` | The check script (D-82). |
 
-- After a change of `wrangler.jsonc`, run `npx wrangler types` (D-81).
-- After an update of `wrangler`, run `npx wrangler types` (D-81).
-- After you write or change a file, run `npx prettier --write <file>` (D-83, D-119).
+- After you write or change files, run `npm run fix` (D-82, D-83, D-119).
+- `npm run fix` also writes `worker-configuration.d.ts` again. This step is necessary after a change of `wrangler.jsonc` and after an update of `wrangler` (D-81).
+- To run one test file, give its path to Vitest, for example `npx vitest run test/aggregates/UserAggregateRoot.test.js`.
 
 #### The dev server and vite preview
 
@@ -403,7 +405,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 #### Types, lint, and format
 
 - Write JSDoc types. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false` (D-80).
-- Do not edit `worker-configuration.d.ts` by hand. Run `npx wrangler types` (D-81).
+- Do not edit `worker-configuration.d.ts` by hand. Run `npm run fix` (D-81).
 - Put braces around the body of each `if`, `else`, `for`, `while`, and `do` statement. The ESLint rule `curly` is `all` (D-83).
 - Keep the ESLint rule `sort-keys` off (D-83).
 - Correct each ESLint warning. One warning makes the check script fail (D-84).
@@ -607,7 +609,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    ```
 
 7. If an end user sends the command, do the recipe [Add a route](#add-a-route).
-8. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+8. Run `npm run fix` (D-82).
 9. Run `npm run check`.
 
 For an outside effect, for example an email, write a command handler that uses no aggregate (D-22). `SendWelcomeEmailHandler` is the example (D-58). Its log line has the ULID and the idempotency key, but not the email address (D-28).
@@ -729,7 +731,7 @@ A query reads one read model and returns plain JSON values (D-23). The example a
 7. Add a test for the RPC method to the test of the read-model class (D-86).
 8. If no route dispatches the query, do the recipe [Add a route](#add-a-route). Its route test sends the query through the Worker (D-86).
 9. For a list query, return the rows in ULID order, with `limit`, `after`, and `next` (D-46). `ListUsers` is the example. Step 3 of [Add a route](#add-a-route) gives the full code of the list query `ListUsersByEmail`.
-10. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+10. Run `npm run fix` (D-82).
 11. Run `npm run check`.
 
 ### Add an event
@@ -801,7 +803,7 @@ An event records one change of an aggregate. The class name and the fields are s
 8. If a projection keeps the data of the event, add a case for the event to the projection (D-56). If the read model has no column for the data, do [Add a column for a new state](#add-a-column-for-a-new-state).
 9. If a read model gives the `ETag`, make sure that the projection writes the version of the event. See [Guard against lost updates](#guard-against-lost-updates) (D-73).
 10. If the project is in production, make one change with only the new event class. Tell the person to deploy this change before the change that records the event (D-91).
-11. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+11. Run `npm run fix` (D-82).
 12. Run `npm run check`.
 
 ### Add a consumer
@@ -1166,7 +1168,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
                 reactors/WorkspaceReactor     -> command(new OpenWorkspace({ ... }))
     ```
 
-12. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+12. Run `npm run fix` (D-82).
 13. Run `npm run check`.
 
 ### Add a read-model class
@@ -1266,7 +1268,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    "WorkspacesReadModel": { "type": "durable-object", "storage": "sqlite" },
    ```
 
-5. Run `npx wrangler types`. Then `env.WORKSPACES_READ_MODEL` has the type of the class (D-81).
+5. Run `npm run fix`. It runs `wrangler types`. Then `env.WORKSPACES_READ_MODEL` has the type of the class (D-81).
 6. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](#add-a-consumer) (D-79).
 
    `src/consumers/projections/WorkspacesProjection.js`:
@@ -1393,7 +1395,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     { "name": "WORKSPACES_READ_MODEL", "class_name": "WorkspacesReadModel" },
     ```
 
-14. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+14. Run `npm run fix` (D-82).
 15. Run `npm run check`.
 
 ### Add a migration
@@ -1526,7 +1528,7 @@ A migration is a SQL change of the database of a read-model class. durable-migra
 8. In the test, make sure that the result of the migration exists. For an index or a table, read `sqlite_master`. For a column, read `pragma_table_info()`, as in [Add a column for a new state](#add-a-column-for-a-new-state).
 9. Add old rows that can break the new migration. For example, two rows with the same email address break a `UNIQUE` index.
 10. If the migration changes many rows, measure its time. See [durable-migrations](#durable-migrations).
-11. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+11. Run `npm run fix` (D-82).
 12. Run `npm run check`.
 
 With `CREATE UNIQUE INDEX`, this test fails with the error `[migrations] Migration 2 (add_users_email_index) failed`, and the cause `UNIQUE constraint failed`. The example index is not `UNIQUE`, because two users can have the same email address (D-53).
@@ -1785,7 +1787,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
 10. If the project is in production, make two changes. Put the migration and the new RPC method in the first change. Put the projection case that calls the method in the second change. Tell the person to deploy the first change before the second change (D-64, D-91).
 11. If the project is in production, put the projection case in the change that records the event. An earlier change is also correct. Then the read model gets each stored event of this class (D-91).
 12. If the project stored events of this class before the projection case, `replay()` cannot fill all rows. The version guard refuses an event that is older than the row (D-56). Tell the person this limit (D-91). Ask the person what to do.
-13. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+13. Run `npm run fix` (D-82).
 14. Run `npm run check`.
 
 `replay()` can lose an event that changes only a part of a row. This loss occurs if the read model is empty and live deliveries continue during the replay. `putUserName()` changes only a part of a row. See [durable-events](#durable-events).
@@ -2125,7 +2127,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    });
    ```
 
-9. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+9. Run `npm run fix` (D-82).
 10. Run `npm run check`.
 
 #### Create an aggregate with a route
@@ -2241,7 +2243,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
 
    The test "registers a user and reads it" reads the user with `GET /api/users/:ulid`. If the project has no GET route for the aggregate, add the GET route first. See [Add a query](#add-a-query). The test "makes a new ULID for each request, and ignores a ULID in the body" is the only test that sends a ULID in a body. The other tests register a user with the function `register()` of step 8 of [Add a route](#add-a-route).
 
-5. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+5. Run `npm run fix` (D-82).
 6. Run `npm run check`.
 
 #### Add a web route
@@ -2297,7 +2299,7 @@ A web route has a path outside `/api`. Its controller returns an HTML page (D-40
    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
    ```
 
-6. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+6. Run `npm run fix` (D-82).
 7. Run `npm run check`.
 
 ### Change an event
@@ -2475,7 +2477,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     ```
 
 14. If the project is in production, tell the person not to roll back past the deploy of this change. This rule starts when the new code stores an event. Old code cannot load the new events. See [Rollbacks](#rollbacks).
-15. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+15. Run `npm run fix` (D-82).
 16. Run `npm run check`.
 
 ### Erase personal data
@@ -2708,7 +2710,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     });
     ```
 
-13. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+13. Run `npm run fix` (D-82).
 14. Run `npm run check`.
 
 These rules of durable-events also apply to personal data:
@@ -2778,7 +2780,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
    - In the table of D-43 of `docs/decisions.md`, add the row of `PRECONDITION_FAILED` after the row of `AGGREGATE_FORGOTTEN`. Add the row of `PRECONDITION_REQUIRED` after the row of `PAYLOAD_TOO_LARGE`. Then the rows stay in the order of the status.
    - In the table of the section "Status of each error" of `README.md`, add the two rows in the same places.
    - Some other sentences give the number or the names of the error codes of the kit. To find them, search `docs/decisions.md` and `README.md` for `DOMAIN_RULE` and for `two error codes`. These sentences are in the term "Error code", in D-41, and in D-43 of `docs/decisions.md`, and in the list below the table of `README.md`. Change each of these sentences, so that it agrees with the four error codes. One of these sentences, in D-41, also gives the statuses 404 and 409. Add the statuses 412 and 428 to this sentence.
-   - Run `npx prettier --write docs/decisions.md README.md`. Prettier aligns the columns of the tables.
+   - Run `npm run fix`. Prettier aligns the columns of the tables.
    - Do not change the other decisions, for example the route table of D-45. Do not change the section History. `docs/decisions.md` records the kit (D-116).
 
    The items of D-41:
@@ -3171,7 +3173,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     The response gets status 200, the header `ETag: "2"`, and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com","name":null}`.
     ```
 
-14. Run `npx prettier --write` for each new or changed file (D-83, D-119).
+14. Run `npm run fix` (D-82).
 15. Run `npm run check`.
 
 A read model can contain old data after a response with a 2xx status (D-24). Then the `ETag` is old, and the next change gets status 412. The end user reads the resource again.
@@ -3285,7 +3287,7 @@ A project removes the example before it adds its own features. The example is th
     },
     ```
 
-11. Run `npx prettier --write wrangler.jsonc`. Then run `npx wrangler types` (D-81).
+11. Run `npm run fix`. It also writes `worker-configuration.d.ts` again (D-81).
 12. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
 13. Keep `test/http/router.test.js` and `test/lib/html.test.js`. They do a test of `src/http/router.js` and of `src/lib/html.js`. They do not use the example (D-86).
 14. Remove the rows of the example routes from `public/index.html` (D-78). Keep the header of the table. If the table has no rows, keep an empty `tbody`. In the first paragraph, remove the sentence `The example also has a web page.`
@@ -3310,7 +3312,7 @@ A project removes the example before it adds its own features. The example is th
 16. In a code block of `README.md`, replace each removed class with a class of the same kind from the project. If the project has no class of that kind, remove the lines that use the removed class. Then remove each line that makes a value that only the removed lines use. An example is `const userUlid = ...` in the code block of `redeliver()`. If the `if` block of `skip()` then contains only a comment, remove the `if` block.
 17. If the API table of `README.md` has no rows, keep its header row.
 18. Do not change the section [Jobs of the libraries](#jobs-of-the-libraries) of this file. Its flow shows the example as a pattern, as the recipes do (D-116).
-19. Run `npx prettier --write` for each changed file (D-83, D-119).
+19. Run `npm run fix` (D-82).
 20. Run `npm run check`.
 
 After this recipe, the check script runs two test files: `test/http/router.test.js` and `test/lib/html.test.js`. To add the first feature, do the recipes [Add an event](#add-an-event), [Add a command](#add-a-command), and [Add a route](#add-a-route). These recipes change the aggregate `UserAggregateRoot` of the example. For the first aggregate of the project, use the full files of [Add a consumer](#add-a-consumer). These files are `WorkspaceAggregateRoot` in step 3 and its test in step 7. For a command and a route that make a new aggregate, use [Create an aggregate](#create-an-aggregate) and [Create an aggregate with a route](#create-an-aggregate-with-a-route).

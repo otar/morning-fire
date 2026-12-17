@@ -87,6 +87,7 @@ Run each script with `npm run <name>`.
 | `preview` | `vite preview` | Runs the build output in workerd. |
 | `deploy` | `vite build && wrangler deploy` | Builds the Worker and deploys it. This is the manual deploy (D-91). |
 | `test` | `vitest run` | Runs all tests in workerd (D-85). |
+| `test:watch` | `vitest` | Runs all tests in workerd, and runs them again after each change of a file (D-82). |
 | `coverage` | `vitest run --coverage` | Writes the coverage report to `coverage/` (D-87). |
 | `lint` | `eslint --max-warnings 0 .` | Runs ESLint. One warning makes the script fail (D-84). |
 | `format` | `prettier --write .` | Changes the layout of all files with Prettier. |
@@ -94,6 +95,7 @@ Run each script with `npm run <name>`.
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does the type check (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` again (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
+| `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. Run it before the check script (D-82). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
 The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). A new run for the same branch or the same pull request stops the older run. A push to a branch without a pull request starts no run. If the main branch of your project has a different name, change the name in `check.yml`.
