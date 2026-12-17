@@ -11,42 +11,7 @@
       A starter kit for Cloudflare Workers. The JSON API is under <code>/api</code>. The example
       also has a web page.
     </p>
-    <table>
-      <thead>
-        <tr>
-          <th>Route</th>
-          <th>Body</th>
-          <th>Success</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><code>POST /api/users</code></td>
-          <td><code>{ "email": "..." }</code></td>
-          <td>201 <code>{ "ulid": "..." }</code></td>
-        </tr>
-        <tr>
-          <td><code>PUT /api/users/:ulid/email</code></td>
-          <td><code>{ "email": "..." }</code></td>
-          <td>204</td>
-        </tr>
-        <tr>
-          <td><code>GET /api/users/:ulid</code></td>
-          <td>none</td>
-          <td>200 <code>{ "ulid": "...", "email": "..." }</code></td>
-        </tr>
-        <tr>
-          <td><code>GET /api/users?limit=20&amp;after=:ulid</code></td>
-          <td>none</td>
-          <td>200 <code>{ "users": [...], "next": "..." }</code></td>
-        </tr>
-        <tr>
-          <td><code>GET /users/:ulid</code></td>
-          <td>none</td>
-          <td>200, an HTML page with the email address</td>
-        </tr>
-      </tbody>
-    </table>
+    <p>The section API of <code>README.md</code> gives the routes.</p>
     <p>
       Each response for an error of an API route has the content type
       <code>application/problem+json</code> (RFC 9457). An error of a web route gets an HTML error

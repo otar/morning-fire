@@ -13,7 +13,7 @@ The kit uses these libraries and tools (D-02):
 
 All source files and test files are JavaScript files. TypeScript only does a type check of the JavaScript (D-03, D-80).
 
-This file is for people (D-110). `AGENTS.md` is for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
+This file is for people (D-110). `AGENTS.md` and the recipe files in `docs/recipes/` are for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
 
 ## Quick start
 
@@ -74,7 +74,7 @@ You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contai
 
    The page shows the email address of the user (D-45).
 
-The page `http://localhost:5173/` describes the API (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
+The page `http://localhost:5173/` refers to the section [API](#api) (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
 
 ## Scripts
 
@@ -87,6 +87,7 @@ Run each script with `npm run <name>`.
 | `preview` | `vite preview` | Runs the build output in workerd. |
 | `deploy` | `vite build && wrangler deploy` | Builds the Worker and deploys it. This is the manual deploy (D-91). |
 | `test` | `vitest run` | Runs all tests in workerd (D-85). |
+| `test:watch` | `vitest` | Runs all tests in workerd, and runs them again after each change of a file (D-82). |
 | `coverage` | `vitest run --coverage` | Writes the coverage report to `coverage/` (D-87). |
 | `lint` | `eslint --max-warnings 0 .` | Runs ESLint. One warning makes the script fail (D-84). |
 | `format` | `prettier --write .` | Changes the layout of all files with Prettier. |
@@ -94,9 +95,12 @@ Run each script with `npm run <name>`.
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does the type check (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` again (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
+| `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. If ESLint finds an error that it cannot correct, the script stops before Prettier. Run it before the check script (D-82). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
-The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push and each pull request (D-90).
+Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file. If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is usually the cause. Then obey the section [Secrets](#secrets) (D-81, D-93).
+
+The CI workflow `.github/workflows/check.yml` runs `npm ci` and the check script on each push to `main` and on each pull request (D-90). Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. If the main branch of your project has a different name, change the name in `check.yml`.
 
 ## Architecture
 
@@ -189,6 +193,7 @@ src/
   lib/                html.js: the HTML helpers
 test/                 the same folders as src/
 docs/decisions.md     the decisions of the kit
+docs/recipes/         the recipe files that AGENTS.md lists
 ```
 
 The configuration files are at the top level: `package.json`, `wrangler.jsonc`, `vite.config.js`, `vitest.config.js`, `eslint.config.js`, `jsconfig.json`, and `.prettierrc.json`.
@@ -271,6 +276,7 @@ The API router and the web router use the same table. A problem response gets th
 
 - In the first column, each name in capital letters is an error code: the value of the property `code` of the error (D-43).
 - `NOT_FOUND` and `DOMAIN_RULE` are the two error codes of the kit, on a plain Error (D-41). An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. For these two error codes, `detail` is the text of the error. Thus give them only to an error with a text that an end user can read.
+- The ESLint rule `no-restricted-syntax` in `eslint.config.js` contains the list of the error codes of the kit. ESLint refuses an error code that is not in this list, for example `NOT_FUOND` (D-84). The rule finds a wrong error code only in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable. To add an error code, add it to this list.
 - `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
 - The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND` (D-43).
 - The response for a `ConsumerError` is not a problem response and not an error page (D-44). The section [Problem responses](#problem-responses) gives its body.
@@ -358,7 +364,7 @@ This recipe deploys the Worker from a GitHub Actions workflow. The workflow runs
 
 ## Recipes
 
-A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are in `AGENTS.md`. See [Rules for both groups](#rules-for-both-groups).
+A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are files in `docs/recipes/`. See [Rules for both groups](#rules-for-both-groups).
 
 ### Admin calls
 
@@ -519,7 +525,7 @@ The kit needs no secrets (D-93). Use these steps for a secret that a project add
    }
    ```
 
-   With this field, `wrangler types` gets the names of the secrets from `wrangler.jsonc`, not from `.dev.vars`. Thus the check script also passes in the CI workflow, where `.dev.vars` does not exist.
+   With this field, `wrangler types` gets the names of the secrets from `wrangler.jsonc`, not from `.dev.vars` or `.env`. Thus the check script also passes in the CI workflow, where these files do not exist.
 
 2. Write the types again (D-81):
 
@@ -551,6 +557,8 @@ The kit needs no secrets (D-93). Use these steps for a secret that a project add
    ```
 
 6. Run the check script.
+
+A local `.env` file can contain only variables for Wrangler, for example `CLOUDFLARE_API_TOKEN`. Without the field `secrets` and without a `.dev.vars` file, `wrangler types` also writes the names of these variables into `worker-configuration.d.ts` (D-81). If `wrangler.jsonc` has no field `secrets`, add `"secrets": { "required": [] }` to it. Then run `npm run fix`.
 
 ### Staging environment
 
@@ -620,7 +628,7 @@ To update one of the three libraries to a new commit:
 
 3. Run the check script.
 4. Change the version list in [Versions](#versions) (D-13).
-5. `AGENTS.md` and this file link to the docs of the library at the commit SHA (D-113). `AGENTS.md` also gives the SHA in the sentence "The kit pins commit" of each library. Change the SHA in these links and in this sentence.
+5. `AGENTS.md`, the recipe files in `docs/recipes/`, and this file link to the docs of the library at the commit SHA (D-113). `AGENTS.md` also gives the SHA in the sentence "The kit pins commit" of each library. Change the SHA in these links and in this sentence.
 6. Do not change the table of D-10 in `docs/decisions.md`. It records the kit (D-116).
 
 To update a tool, or `zod`, or `itty-router`, to a new version:
@@ -696,12 +704,12 @@ A project starts with the name `morning-fire` (D-06). To rename a project:
 
 ## Rules for both groups
 
-Each rule for both groups, people and coding agents, is in `AGENTS.md` (D-04). Before you change the code or deploy the Worker, read these rules:
+Each rule for both groups, people and coding agents, is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-04). Before you change the code or deploy the Worker, read these rules:
 
 - Before the first deploy to production, select the event store instances (D-55): [AGENTS.md, Rules for both groups](AGENTS.md#rules-for-both-groups).
-- Erase personal data with `forget()` (D-73): [AGENTS.md, Erase personal data](AGENTS.md#erase-personal-data).
-- Change an event with an upcaster and `formerNames` (D-73): [AGENTS.md, Change an event](AGENTS.md#change-an-event).
-- Guard against lost updates with `ETag` and `If-Match` (D-73): [AGENTS.md, Guard against lost updates](AGENTS.md#guard-against-lost-updates).
+- Erase personal data with `forget()` (D-73): [docs/recipes/erase-personal-data.md](docs/recipes/erase-personal-data.md).
+- Change an event with an upcaster and `formerNames` (D-73): [docs/recipes/change-an-event.md](docs/recipes/change-an-event.md).
+- Guard against lost updates with `ETag` and `If-Match` (D-73): [docs/recipes/guard-against-lost-updates.md](docs/recipes/guard-against-lost-updates.md).
 - Do not roll back past a deploy that stored new events (D-91): [AGENTS.md, Rollbacks](AGENTS.md#rollbacks).
 
 ## Versions

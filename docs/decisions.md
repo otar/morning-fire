@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in eighteen rounds of questions from 2026-12-05 to 2026-12-08. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`.
+The owner made the decisions in nineteen rounds of questions from 2026-12-05 to 2026-12-17. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -49,7 +49,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
-- **Recipe:** a section of `README.md` or `AGENTS.md` that gives the steps or the code for one task. This is not the Zeg term "recipe".
+- **Recipe:** a section of `README.md`, or a file in `docs/recipes/`, that gives the steps or the code for one task. This is not the Zeg term "recipe".
 - **Script:** an npm script in `package.json`, for example `check`. The word "command" alone means only a Zeg command. "Shell command" is a separate term.
 - **Shell command:** a command line that is not an npm script, for example `npx wrangler types`.
 - **Check script:** `npm run check` (D-82).
@@ -62,12 +62,12 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Scope
 
-- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
+- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 - **D-02** The kit uses these libraries and tools: Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router.
 - **D-03** The kit has no TypeScript source files. All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-80). **(detail)** One generated declaration file, `worker-configuration.d.ts`, is in the repository (D-81).
-- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
+- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
 
-  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` (D-111). A rule for people is in `README.md` (D-110).
+  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-111). A rule for people is in `README.md` (D-110).
 
 - **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
 - **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
@@ -186,11 +186,11 @@ To change a decision, change this file first. Then change the documents and the 
   - A request with a path value that is not a ULID dispatches the message. Thus `logDispatch` writes one log line for it (D-72). A `GET` request of this type also calls one RPC method of the read-model class.
   - zod validates the body before the handler loads the aggregate. A write request can have a body that is not valid and a path value that is not a ULID. Thus such a request gets status 400, not status 404.
 
-  `isUlid()` accepts only capital letters. A read model compares the bytes of the ULIDs. Thus a ULID with small letters in a query string is not valid. A ULID that is not valid gets the issue code `invalid_format`. One value can get two issues: `Invalid ULID` and `Invalid uppercase` (fact 31). No tool finds a ULID field without `.uppercase()`. A rule in `AGENTS.md` and one route test of the kit are the protection (D-86).
+  `isUlid()` accepts only capital letters. A read model compares the bytes of the ULIDs. Thus a ULID with small letters in a query string is not valid. A ULID that is not valid gets the issue code `invalid_format`. One value can get two issues: `Invalid ULID` and `Invalid uppercase` (fact 31). The ESLint rule `no-restricted-syntax` finds a call `z.ulid()` or `z.string().ulid()` without `.uppercase()` directly after it (D-84). One route test of the kit is a second protection (D-86).
 
 - **D-36** The kit has no protection against a repeated create request. The controller makes a new ULID for each request (D-34). Thus a repeated request makes a second aggregate. `RegisterUserHandler` only calls `start()`, `register()`, and `save()`. **(detail)** After a response with status 202, the event store contains the user (D-44). Thus the end user does not send the request again. A project that must accept a repeated create request can use the pattern of the durable-events README, section "A create request that comes again".
 
-- **D-37** A controller validates the body with `z.object({ ... }).parse(await request.json().catch(() => null))`. `describeError()` has no branch for `SyntaxError`. **(detail)** If the body of a request is not JSON, `request.json()` rejects, and `.catch(() => null)` gives `null` to zod. Then zod throws a `ZodError` with one issue: `{ path: [], code: 'invalid_type', message: 'Invalid input: expected object, received null' }` (fact 31). Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43). Without `.catch(() => null)`, a body that is not JSON gets status 500. Only a route test with a body that is not JSON finds this mistake (D-86). The text of the issue comes from zod 4.6.7. Thus such a test does not compare the message of the issue.
+- **D-37** A controller validates the body with `z.object({ ... }).parse(await request.json().catch(() => null))`. `describeError()` has no branch for `SyntaxError`. **(detail)** If the body of a request is not JSON, `request.json()` rejects, and `.catch(() => null)` gives `null` to zod. Then zod throws a `ZodError` with one issue: `{ path: [], code: 'invalid_type', message: 'Invalid input: expected object, received null' }` (fact 31). Thus the response gets status 400 with the code `VALIDATION`, and the member `errors` contains this issue (D-42, D-43). Without `.catch(() => null)`, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` directly after it (D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake (D-86). The text of the issue comes from zod 4.6.7. Thus such a test does not compare the message of the issue.
 - **D-38** An event with no fields has no constructor, for example `export default class UserDeactivated {}`. **(detail)** An event class with fields has one constructor parameter: an object with named fields, the same form as a message class (D-33). For example: `new UserRegistered({ email })`.
 - **D-39** **(detail)** A message class and a handler class are each the default export of their file. A JSDoc `@param` of the constructor gives the type of each field of a message. The parameter `message` of `handle(message)` has the JSDoc type of its message class. Thus the type check finds a wrong field (D-80).
 
@@ -211,7 +211,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   The member `detail` of the response is the text of the error (D-43).
 
-  **(detail)** `describeError()` reads only the property `code` of such an error. Thus an Error from each source with one of these two error codes gets status 404 or 409. The response shows the text of this Error in `detail`. No library of the kit uses these two error codes. `describeError()` has no guard for an error from another source. Thus this rule applies. Give these error codes only to an error with a text that an end user can read. ESLint and `tsc` do not find a wrong code, for example `NOT_FUOND`. An error with a wrong code gets status 500. Only a test finds it (D-86).
+  **(detail)** `describeError()` reads only the property `code` of such an error. Thus an Error from each source with one of these two error codes gets status 404 or 409. The response shows the text of this Error in `detail`. No library of the kit uses these two error codes. `describeError()` has no guard for an error from another source. Thus this rule applies. Give these error codes only to an error with a text that an end user can read. An error with a wrong code, for example `NOT_FUOND`, gets status 500. The ESLint rule `no-restricted-syntax` finds a wrong code in the form `Object.assign(new Error('...'), { code: '...' })` (D-84). It does not find a code in a variable, and `tsc` does not find a wrong code. Then only a test finds it (D-86).
 
 - **D-42** Each response for an error of an API route is a problem response (RFC 9457, `application/problem+json`). Each response for an error of a web route is an error page: a small HTML page with the status. A `ConsumerError` is the exception. Its response has status 202, and it is not a problem response and not an error page (D-44). **(detail)** The members of a problem response are `type` (always `about:blank`), `title` (the HTTP status text), `status`, `detail`, and the extension member `code`. For a validation error, the extension member `errors` contains the zod issues (`path`, `code`, `message`). An error page contains the status, the HTTP status text, and the `detail` of the error. Each error page has the two headers of `htmlPage()` (D-128). After a `ConsumerError`, the page of the web router has the same form as an error page. Its title is `202 Accepted`, and its text is `The change is stored. A later step failed.` The page does not show the ULID of the aggregate. `TITLES` in `src/http/router.js` has the entry `202: 'Accepted'` for this page.
 - **D-43** `toProblem()`, `notFound()`, and `problem()` are in `src/http/router.js`. The kit has no file `src/http/problem.js`. One shared function, `describeError()`, gives the status of each error for the problem response and for the error page. `toProblem()` and `toErrorPage()` handle a `ConsumerError` before `describeError()`, and its response gets status 202 (D-44). **(detail)** The status of each error:
@@ -312,7 +312,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-56** **(detail)** `UsersProjection` writes each user event to `UsersReadModel`. Each write has a version guard. Thus an event that comes again, or an older event, changes nothing.
 - **D-57** `WelcomeEmailReactor` dispatches `SendWelcomeEmail` for each `UserRegistered`. It has `static replay = false`. It gives `event.meta.eventUlid` as the idempotency key in the message.
 - **D-58** `SendWelcomeEmailHandler` only writes a log line, because the kit has no email service. It is the handler for an outside effect of D-22. Thus it uses no aggregate.
-- **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The `AGENTS.md` recipe "add a consumer" (D-112) gives these rules.
+- **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The recipe file `docs/recipes/add-a-consumer.md` gives these rules (D-112).
 
 ## Read models
 
@@ -367,19 +367,29 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-75** **(detail)** `compatibility_date` is `2026-11-01`, the newest date that durable-events tested. The kit sets no compatibility flags. The reason: for a `compatibility_date` of `2026-08-04` or later, `nodejs_compat` is on by default (fact 22).
 - **D-76** **(detail)** `vite.config.js` sets `build.rolldownOptions.output.keepNames` to `true`. The build does not minify. The reason: durable-events stores class names, and a build without `keepNames` can change them (fact 8).
 - **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
-- **D-78** The Worker serves static assets from `public/`. The API is under `/api`.
+- **D-78** The Worker serves static assets from `public/`. The API is under `/api`. The section API of `README.md` is the only table of the routes. `public/index.html` refers to this section, and it has no table of the routes. The reason: before round 19, the page had a second table of the routes, and no tool compared the two tables.
 
-  **(detail)** `public/` contains one `index.html` that describes the API. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40). A file in `public/` comes before the Worker. Thus a static asset does not get the two headers of `htmlPage()`. The kit has no file `public/_headers` (D-128).
+  **(detail)** `public/` contains one `index.html`. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40). A file in `public/` comes before the Worker. Thus a static asset does not get the two headers of `htmlPage()`. The kit has no file `public/_headers` (D-128).
 
 - **D-79** After the recipe "remove the example", step 10 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
 
 ## Types, lint, and format
 
 - **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`. Each consumer class extends `EventConsumer`, and it is the default export of its file (durable-events README, section Consumers, and fact 3).
-- **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `npx wrangler types` must run again.
-- **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. **(detail)** The check script also runs ESLint, the format check, the tests, and the build.
+- **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. A local `.dev.vars` or `.env` file can change `worker-configuration.d.ts`. The kit does not add the field `secrets` for this case. `AGENTS.md` and `README.md` refer to the section Secrets of `README.md` (D-93). **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `wrangler types` must run again, for example with `npm run fix` (D-82). Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` file. If this file does not exist, it reads the local `.env` files. If such a file adds names to `worker-configuration.d.ts`, the check script passes locally, but it fails in CI (D-90). A missing export or a syntax error in `src/index.js` also changes `worker-configuration.d.ts`.
+- **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order. It does the automatic corrections before the check script. Thus each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs `vitest` in watch mode. **(detail)** The check script also runs ESLint, the format check, the tests, and the build. If ESLint finds an error that it cannot correct, `fix` stops before Prettier. ESLint runs before Prettier, because a correction of ESLint can change the layout. In CI or without a terminal, `test:watch` runs the tests one time. It also runs them one time for a coding agent that sets a known variable, for example `CLAUDECODE` or `AI_AGENT`. The package `std-env` gives the list of these variables.
 - **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. Thus ESLint finds two migrations with the same name (D-64). The rule `sort-keys` is off. The reason: sorted object keys in the object literal of the migrations change the order of the migrations. Then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg. Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout (D-128).
-- **D-84** **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The third group of this rule is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). The kit has no second ESLint rule for them. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
+- **D-84** The ESLint rule `no-restricted-syntax` finds six mistakes. Before round 19, only a test or a review found these mistakes:
+  - `request.json()` or `req.json()` without `.catch()` directly after it (D-37)
+  - a call `z.ulid()` or `z.string().ulid()` without `.uppercase()` directly after it (D-35)
+  - an error code that is not an error code of the kit, in the form `Object.assign(new Error('...'), { code: '...' })` (D-41)
+  - a subclass of `EventStore` (D-54)
+  - a use of `vi.resetModules` or `vitest.resetModules`, also without a call (D-89)
+  - a call of `html()` as a function, not as the tag of a template literal (D-128).
+
+  Each selector of the rule finds only the usual form of its mistake. For example, it does not find an error code in a variable. The third selector contains the list of the error codes of the kit. A project adds each new error code to this list (D-41, D-116).
+
+  **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The third group of this rule is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). The kit has no second ESLint rule for them. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
 
 ## Tests
 
@@ -424,7 +434,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## CI and deploy
 
-- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push and each pull request. **(detail)** It uses the Node.js version of `.nvmrc`.
+- **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`. The concurrency group of a run contains the number of the pull request. For a push to `main`, it contains the commit SHA. Thus a second push to `main` does not stop the run of the first push.
 - **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
   - a new event class before the code that records it
   - a new RPC method, or a new property of a return value, before the code that uses it
@@ -449,13 +459,13 @@ To change a decision, change this file first. Then change the documents and the 
 
   In phase 3, the owner did not give a token. The owner selected the Cloudflare MCP. Thus the MCP deployed the build through the Workers API, not with Wrangler (fact 25).
 
-- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `README.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`. The secrets recipe adds the names of the secrets to `secrets.required` in `wrangler.jsonc`.
+- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `README.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`. The secrets recipe adds the names of the secrets to `secrets.required` in `wrangler.jsonc`. For a local `.env` file with only Wrangler variables, for example `CLOUDFLARE_API_TOKEN`, the recipe adds `secrets.required` with an empty list (D-81).
 
-  **(detail)** The reason: `.dev.vars` changes the output of `wrangler types`. Without `secrets.required`, `wrangler types --check` fails where `.dev.vars` does not exist, for example in CI (D-81, D-90).
+  **(detail)** The reason: a local `.dev.vars` or `.env` file changes the output of `wrangler types`. Without the field `secrets`, `wrangler types --check` fails where this file does not exist, for example in CI (D-81, D-90).
 
 ## Documentation
 
-- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are in `AGENTS.md`, and `README.md` links to them (D-112).
+- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
 
   A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
 
@@ -464,33 +474,36 @@ To change a decision, change this file first. Then change the documents and the 
   - the scripts
   - the jobs of the libraries (D-20)
   - a checklist of rules
-  - step-by-step recipes (D-112)
+  - a table of the recipe files (D-112)
   - the definition of done (D-82)
   - a list of forbidden actions
   - a digest of the library rules (D-113).
-- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `AGENTS.md` after the recipe "remove the example". **(detail)** The recipes in `AGENTS.md` are:
-  - add a command
-  - add a query
-  - add an event
-  - add a consumer (with the rules of D-59)
-  - add a read-model class
-  - add a migration
-  - add a route
-  - change an event, with an upcaster and `formerNames` (D-73)
-  - erase personal data with `forget()` (D-73)
-  - guard against lost updates with `ETag` and `If-Match` (D-73)
-  - remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
+
+  Each recipe is a file in `docs/recipes/`. An agent reads a recipe file only for its task. The reason: `CLAUDE.md` imports `AGENTS.md`. Thus each session loads all of `AGENTS.md` (D-115). Before round 19, the recipes were two thirds of `AGENTS.md`, and a usual task used one or two recipes. The library digest stays in `AGENTS.md`.
+
+- **D-112** The recipes "add a command" and "add a route" each have a part with the full code of the create flow of the kit (D-34, D-36). This code contains `RegisterUser`, `RegisterUserHandler`, the method `register()`, `registerUserController()`, the line in `src/http/routes/api.js`, and their tests. Thus this code stays in `docs/recipes/` after the recipe "remove the example". **(detail)** The recipe files in `docs/recipes/` are:
+  - `add-a-command.md`: add a command
+  - `add-a-query.md`: add a query
+  - `add-an-event.md`: add an event
+  - `add-a-consumer.md`: add a consumer (with the rules of D-59)
+  - `add-a-read-model-class.md`: add a read-model class
+  - `add-a-migration.md`: add a migration
+  - `add-a-route.md`: add a route
+  - `change-an-event.md`: change an event, with an upcaster and `formerNames` (D-73)
+  - `erase-personal-data.md`: erase personal data with `forget()` (D-73)
+  - `guard-against-lost-updates.md`: guard against lost updates with `ETag` and `If-Match` (D-73)
+  - `remove-the-example.md`: remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules, the recipes, and the flow in the section "Jobs of the libraries" of `AGENTS.md` use the names of the example as patterns. `README.md` always describes the project.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md` and the flow in its section "Jobs of the libraries" use the names of the example as patterns. The recipe files in `docs/recipes/` also use these names. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.
   - If only the npm process stops (`npm run dev`, `npm run preview`, `npx`, or `npm exec`), the Node.js process of Vite and the `workerd` process continue to run.
   - To stop `vite dev` or `vite preview`, send SIGTERM to the process group, or to the Node.js process of Vite.
   - After a SIGKILL to the Node.js process of Vite, also stop the `workerd` process.
-- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `AGENTS.md`, `CLAUDE.md`, and this file.
+- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 
 ## Folder layout
 
@@ -516,6 +529,7 @@ To change a decision, change this file first. Then change the documents and the 
     lib/                html.js: the HTML helpers
   test/                 the same folders as src/
   docs/decisions.md     this file
+  docs/recipes/         one file for each recipe (D-111)
   ```
 
 - **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
@@ -734,3 +748,11 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The field `engines.node` is `^24.14.0 || >=26.0.0`. Before, it was `^22.13.0 || ^24.0.0 || >=26.0.0`. Node.js 22 and Node.js 24.0 to 24.13 refuse an import that starts with `#/` (D-14, fact 35).
   - The Worker entry has the path `#/index.js`. No ESLint rule blocks this path (D-127).
   - The term Import alias changed. Facts 28 and 29 changed. Fact 35 is new.
+- Revision 9, 2026-12-17: the answers of round 19. The changes:
+  - CI runs on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run (D-90).
+  - The ESLint rule `no-restricted-syntax` finds six mistakes that only a test or a review found before (D-35, D-37, D-41, D-84). D-84 gives the six mistakes.
+  - The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`. Each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs the tests in watch mode (D-81, D-82).
+  - `public/index.html` has no table of the routes. It refers to the section API of `README.md`. Thus a change of a route changes one table, not two (D-78).
+  - The recipes moved from `AGENTS.md` to `docs/recipes/`, one file for each recipe. `AGENTS.md` keeps a table of the recipe files. Thus each session loads one third of the text that it loaded before (D-111, D-112).
+  - Without the field `secrets`, `wrangler types` also reads a local `.dev.vars` or `.env` file. `AGENTS.md` and `README.md` give this cause. For a local `.env` file with only Wrangler variables, a project adds an empty list to `secrets.required`. The section Secrets of `README.md` gives this step (D-81, D-93).
+  - `.gitignore` also contains `.env*`. Wrangler reads a local `.env` file, for example for `CLOUDFLARE_API_TOKEN`.

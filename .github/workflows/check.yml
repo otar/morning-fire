@@ -1,9 +1,15 @@
-# Runs the check script on each push and each pull request (D-90).
+# Runs the check script on each push to main and on each pull request (D-90). Each push to main
+# gets its own run. A new run for the same pull request stops the older run.
 name: check
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
