@@ -180,7 +180,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
   3. Make the message with `new`. Put all request data that the handler needs into the message (D-26, D-33). Write `request.params.ulid` inline in the message, with no local constant (D-48).
   4. For a write, call `command()`. For a read, call `query()`. Do not catch an error in the controller. The option `catch` of the router changes each error into a response (D-40, D-48).
   5. Return the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-128).
-- Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. ESLint, `tsc`, and a test with a JSON body do not find this mistake. Only a route test with a body that is not JSON finds it (D-37).
+- Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` (D-37, D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake.
 - A different rule applies if the handler of a route does not load the aggregate of the path ULID and does not read its row. In the controller of such a route, call `isUlid()` of durable-events. If the value is not a ULID, throw an Error with the code `NOT_FOUND` (D-35). The kit has no such route.
 - Do not load an aggregate in a controller (D-21).
 - Do not read a read model in a controller (D-21).
@@ -193,7 +193,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - For a create route, return status 201 and the ULID (D-34).
 - The kit has no protection against a repeated create request. A repeated request makes a second aggregate. If a project needs this protection, ask the person (D-36).
 - Validate a ULID in a body or in a query string with `z.ulid().uppercase()`. A ULID that is not valid then gets status 400 (D-35).
-- Always add `.uppercase()` to `z.ulid()`. `z.ulid()` also accepts small letters, and no tool finds a ULID field without `.uppercase()` (D-35).
+- Always add `.uppercase()` directly after `z.ulid()`. `z.ulid()` also accepts small letters. The ESLint rule `no-restricted-syntax` finds `z.ulid()` without `.uppercase()` directly after it (D-35, D-84).
 
 #### HTML pages
 
@@ -215,13 +215,14 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - If a command or a query does not find its aggregate or row, throw an Error with the code `NOT_FOUND`. An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });` (D-41).
 - If a rule of the domain does not permit a command, throw an Error with the code `DOMAIN_RULE` (D-41).
 - Give an error code of the kit only to an error with a text that an end user can read. The response shows this text in `detail` (D-41, D-43).
-- Write each error code exactly. ESLint and `tsc` do not find a wrong error code, for example `NOT_FUOND`. An error with a wrong error code gets status 500 (D-41).
+- Write each error code exactly. An error with a wrong error code, for example `NOT_FUOND`, gets status 500 (D-41). The ESLint rule `no-restricted-syntax` finds a wrong error code in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable (D-84).
 - In a controller or a handler, throw the error. `toProblem()` in the option `catch` of the API router changes each error into a problem response. `toErrorPage()` in the option `catch` of the web router changes each error into an error page (D-40, D-42).
 - A `ConsumerError` is the exception. `toProblem()` returns status 202 with the body `{ ulid }`, and `toErrorPage()` returns an HTML page with status 202 (D-44).
 - If you add an error code, add a case for it to the `switch` of `describeError()` in `src/http/router.js` (D-43). If `TITLES` in the same file has no entry for its status, add the status and its HTTP status text. Then the problem response and the error page get the status.
 - If you add an error code, add it to D-41 and to the table of D-43 in `docs/decisions.md` (D-41, D-43).
 - If you add an error code, add it to the table of the section "Status of each error" of `README.md` (D-110).
 - If you add an error code, add its test to `test/http/router.test.js` (D-86).
+- If you add an error code, add it to the list of error codes in the third selector of the ESLint rule `no-restricted-syntax` in `eslint.config.js` (D-41, D-84). Else ESLint refuses the error code.
 - Do not add a branch for `SyntaxError` to `describeError()` (D-37).
 - For status 500, do not put the text of the error into `detail` (D-43).
 - In a request, write an error to the log only in `toProblem()` or in `toErrorPage()` (D-72). Do not write an error to the log in a controller.
@@ -407,6 +408,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Keep the ESLint rule `sort-keys` off (D-83).
 - Correct each ESLint warning. One warning makes the check script fail (D-84).
 - ESLint forbids an import that starts with `../` and an import of the form `./folder/file.js` (D-84, D-127). Use the import alias.
+- The ESLint rule `no-restricted-syntax` finds six mistakes: `request.json()` without `.catch()`, `z.ulid()` without `.uppercase()`, a wrong error code, a subclass of `EventStore`, `vi.resetModules()`, and a call of `html()` as a function (D-84). Each selector finds only the usual form of its mistake.
 - Use the Prettier layout of `.prettierrc.json`: a line width of 100, single quotes, and trailing commas (D-83).
 - Accept the layout that Prettier gives to a template with the tag `html` (D-128).
 - Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117).
@@ -2762,6 +2764,13 @@ This recipe needs the result of all recipes before it in the order list. If the 
      return { status: 412, code: 'PRECONDITION_FAILED', detail: error.message };
    case 'PRECONDITION_REQUIRED':
      return { status: 428, code: 'PRECONDITION_REQUIRED', detail: error.message };
+   ```
+
+   In `eslint.config.js`, add the two error codes to the list of error codes in the third selector of the rule `no-restricted-syntax` (D-84). Else ESLint refuses them:
+
+   ```js
+   selector:
+     "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE|PRECONDITION_FAILED|PRECONDITION_REQUIRED)$/])",
    ```
 
 2. Add the two error codes to `docs/decisions.md` and to `README.md` (D-41, D-43, D-110):

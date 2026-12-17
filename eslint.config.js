@@ -1,5 +1,5 @@
 // The ESLint configuration (D-83). The ESLint rules are the rules of the ESLint configuration of
-// Zeg, without zeg/library and zeg/markdown. The kit sets three ESLint rules (D-84). Prettier sets
+// Zeg, without zeg/library and zeg/markdown. The kit sets four ESLint rules (D-84). Prettier sets
 // the layout (see .prettierrc.json). ESLint finds code that is hard to read or that can be wrong.
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
@@ -72,6 +72,42 @@ export default defineConfig([
                 'Use an import alias, for example "#/events/UserRegistered.js". Use "./" only for a file in the same folder (D-127).',
             },
           ],
+        },
+      ],
+      // Six mistakes that only a test or a review found before (D-84). Each selector finds only the usual form of its mistake.
+      // The third selector contains the list of the error codes of the kit. When you add an error code, add it to this list (D-41).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ":not(MemberExpression[property.name='catch']) > CallExpression[callee.property.name='json'][callee.object.name=/^(request|req)$/]",
+          message:
+            'Write request.json().catch(() => null). Without it, a body that is not JSON gets status 500 (D-37).',
+        },
+        {
+          selector:
+            ":not(MemberExpression[property.name='uppercase']) > CallExpression[callee.property.name='ulid']",
+          message:
+            'Write z.ulid().uppercase(). z.ulid() also accepts small letters, and the read model compares the bytes of the ULIDs (D-35).',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE)$/])",
+          message:
+            'This code is not an error code of the kit. An error with a wrong code gets status 500. To add an error code, add it to this selector (D-41).',
+        },
+        {
+          selector: ":matches(ClassDeclaration, ClassExpression)[superClass.name='EventStore']",
+          message: 'Do not write a subclass of EventStore. It can break the library (D-54).',
+        },
+        {
+          selector: "CallExpression[callee.object.name='vi'][callee.property.name='resetModules']",
+          message:
+            'Do not use vi.resetModules(). A reset makes new class objects, and then instanceof fails (D-89).',
+        },
+        {
+          selector: "CallExpression[callee.name='html']",
+          message: 'Use html only as the tag of a template literal (D-128).',
         },
       ],
     },
