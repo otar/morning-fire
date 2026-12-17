@@ -360,11 +360,10 @@ The durable-events README puts numbers in the file names of the consumers. The k
 
 #### Static assets
 
-- If you add, change, or remove a route, change the API table in `public/index.html` (D-78).
-- If you add, change, or remove a route, change the section API of `README.md` (D-110).
-- Obey these two rules for an API route and for a web route (D-45, D-78, D-110).
-- If a route changes the body of a response that exists, change the column Success of that route (D-78, D-110). This column is in `public/index.html` and in the section API of `README.md`.
+- If you add, change, or remove a route, change the section API of `README.md` (D-110). Obey this rule for an API route and for a web route (D-45).
+- If a route changes the body of a response that exists, change the column Success of that route in the section API of `README.md` (D-110).
 - If a change makes a request or a response in `README.md` false, change it. Examples are in the sections Quick start and Architecture (D-110, D-116).
+- Do not add a table of the routes to `public/index.html`. The section API of `README.md` is the only table of the routes (D-78).
 
 #### Tests
 
@@ -1749,16 +1748,7 @@ After the recipes [Add an event](#add-an-event) and [Add a command](#add-a-comma
    expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null });
    ```
 
-9. Change the response bodies in `public/index.html` and in the section API of `README.md` (D-78, D-110).
-
-   `public/index.html`, the last cell of the row `GET /api/users/:ulid`:
-
-   ```html
-   <td>
-     200 <code>{ "ulid": "...", "email": "...", "name": "..." }</code> (the name can be
-     <code>null</code>)
-   </td>
-   ```
+9. Change the response bodies in the section API of `README.md` (D-110).
 
    `README.md`, section API, the row of `GET /api/users/:ulid` in the table:
 
@@ -1962,16 +1952,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    With the field `email` in the query string, the response contains only the users with this email address (D-46).
    ```
 
-   Change the first cell of the row of `GET /api/users` in `public/index.html` (D-78):
-
-   ```html
-   <td>
-     <code>GET /api/users?limit=20&amp;after=:ulid&amp;email=...</code> (<code>email</code>
-     is optional)
-   </td>
-   ```
-
-   Add a route test for the lookup (D-46, D-86). All tests of the file use the instance `'global'`. Thus the email address contains a new ULID (D-89). The test registers the user with the function `register()` of the test file. If the test file has no function `register()`, first add the function of step 8.
+   Add a route test for the lookup (D-46, D-86). All tests of the file use the instance `'global'`. Thus the email address contains a new ULID (D-89). The test registers the user with the function `register()` of the test file. If the test file has no function `register()`, first add the function of step 7.
 
    `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
@@ -2023,27 +2004,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    router.get('/users/:ulid/workspace', getWorkspaceController);
    ```
 
-5. Add the route to the API table in `public/index.html` (D-78).
-
-   `public/index.html`, in the table body. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
-
-   ```html
-   <tr>
-     <td><code>PUT /api/users/:ulid/name</code></td>
-     <td><code>{ "name": "..." }</code></td>
-     <td>204</td>
-   </tr>
-   ```
-
-   ```html
-   <tr>
-     <td><code>GET /api/users/:ulid/workspace</code></td>
-     <td>none</td>
-     <td>200 <code>{ "ulid": "...", "ownerUlid": "..." }</code></td>
-   </tr>
-   ```
-
-6. Add a row for the route to the table of the section API of `README.md` (D-110). The columns are Route, Input, Message, and Success. Put the rows in the same places as in `public/index.html`:
+5. Add a row for the route to the table of the section API of `README.md` (D-110). The columns are Route, Input, Message, and Success. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
 
    ```md
    | `PUT /api/users/:ulid/name` | path `ulid`, body `{ name }` | `ChangeUserName` | 204 |
@@ -2053,8 +2014,8 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    | `GET /api/users/:ulid/workspace` | path `ulid` | `GetWorkspace` | 200 `{ ulid, ownerUlid }` |
    ```
 
-7. If a route changes the body of a response that exists, change the column Success of that route (D-78, D-110). This column is in `public/index.html` and in the section API of `README.md`. Also change the responses of the route in the sections Quick start and Architecture of `README.md` (D-110).
-8. Add route tests with `exports.default.fetch()` (D-86). Do a test of the success. If the route has a body or a query string, do a test of the status 400. If the route has a path ULID, do a test of the status 404 for an unknown aggregate. Also do a test of the status 404 for a path ULID that is not valid (D-35). If the route has a body, send a body that is valid in the two tests of the status 404. A body that is not valid gets status 400 before the handler loads the aggregate (D-35). Give the test file the name of the controller file, for example `test/http/controllers/api/workspaces.test.js` for `src/http/controllers/api/workspaces.js` (D-88).
+6. If a route changes the body of a response that exists, change the column Success of that route in the section API of `README.md` (D-110). Also change the responses of the route in the sections Quick start and Architecture of `README.md`.
+7. Add route tests with `exports.default.fetch()` (D-86). Do a test of the success. If the route has a body or a query string, do a test of the status 400. If the route has a path ULID, do a test of the status 404 for an unknown aggregate. Also do a test of the status 404 for a path ULID that is not valid (D-35). If the route has a body, send a body that is valid in the two tests of the status 404. A body that is not valid gets status 400 before the handler loads the aggregate (D-35). Give the test file the name of the controller file, for example `test/http/controllers/api/workspaces.test.js` for `src/http/controllers/api/workspaces.js` (D-88).
 
    Register each user with the function `register()` of the test file. It returns the ULID that the controller made (D-34). If the test file has no function `register()`, add this function after the function `api()`:
 
@@ -2127,8 +2088,8 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    });
    ```
 
-9. Run `npm run fix` (D-82).
-10. Run `npm run check`.
+8. Run `npm run fix` (D-82).
+9. Run `npm run check`.
 
 #### Create an aggregate with a route
 
@@ -2170,7 +2131,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    router.post('/users', registerUserController);
    ```
 
-3. Add the route to the API tables. Do steps 5 and 6 of [Add a route](#add-a-route) (D-78, D-110).
+3. Add the route to the table of the section API of `README.md`. Do step 5 of [Add a route](#add-a-route) (D-110).
 4. Add the route tests (D-86). Register an aggregate and read it. Send two requests with the same data. Make sure that each response contains a new ULID (D-34, D-36). Also send a body that is not valid and a body that is not JSON.
 
    `test/http/controllers/api/users.test.js`:
@@ -2241,7 +2202,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    });
    ```
 
-   The test "registers a user and reads it" reads the user with `GET /api/users/:ulid`. If the project has no GET route for the aggregate, add the GET route first. See [Add a query](#add-a-query). The test "makes a new ULID for each request, and ignores a ULID in the body" is the only test that sends a ULID in a body. The other tests register a user with the function `register()` of step 8 of [Add a route](#add-a-route).
+   The test "registers a user and reads it" reads the user with `GET /api/users/:ulid`. If the project has no GET route for the aggregate, add the GET route first. See [Add a query](#add-a-query). The test "makes a new ULID for each request, and ignores a ULID in the body" is the only test that sends a ULID in a body. The other tests register a user with the function `register()` of step 7 of [Add a route](#add-a-route).
 
 5. Run `npm run fix` (D-82).
 6. Run `npm run check`.
@@ -2282,8 +2243,8 @@ A web route has a path outside `/api`. Its controller returns an HTML page (D-40
    ```
 
 3. Add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get('/users/:ulid', getUserController);` (D-40, D-47). The web router has no base path. Thus write the full path. Import the controller with its import alias, for example `import { getUserController } from '#/http/controllers/web/users.js';` (D-127). Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78). If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](#remove-the-example) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
-4. Add a row for the route to the table in `public/index.html` (D-78). Also add a row to the table of the section API of `README.md` (D-110). The rows of `GET /users/:ulid` are the example.
-5. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 8 of [Add a route](#add-a-route). Make sure that each response has the correct status and the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42). Do not compare markup across two lines (D-128). Also make sure that the page and the error page have the two headers of `htmlPage()` (D-86, D-128).
+4. Add a row for the route to the table of the section API of `README.md` (D-110). The row of `GET /users/:ulid` is the example.
+5. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 7 of [Add a route](#add-a-route). Make sure that each response has the correct status and the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42). Do not compare markup across two lines (D-128). Also make sure that the page and the error page have the two headers of `htmlPage()` (D-86, D-128).
 
    `test/http/controllers/web/users.test.js`, the constant of the policy, before `describe()`:
 
@@ -2612,20 +2573,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    router.delete('/users/:ulid', forgetUserController);
    ```
 
-10. Add the route to the API table in `public/index.html` (D-78). Put the row after the row of `GET /api/users/:ulid`:
-
-    ```html
-    <tr>
-      <td><code>DELETE /api/users/:ulid</code></td>
-      <td>none</td>
-      <td>
-        204, or 202 after a consumer error. An unknown user gets 404. After the erasure,
-        <code>PUT /api/users/:ulid/email</code> gets 410.
-      </td>
-    </tr>
-    ```
-
-11. Add the route to the section API of `README.md` (D-110). Put the row in the table after the row of `GET /api/users/:ulid`:
+10. Add the route to the section API of `README.md` (D-110). Put the row in the table after the row of `GET /api/users/:ulid`:
 
     ```md
     | `DELETE /api/users/:ulid` | path `ulid` | `ForgetUser` | 204 |
@@ -2643,7 +2591,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     The workspace of the user stays, with the ULID of the user (D-73).
     ```
 
-12. Add the tests of the route, of the consumer, and of the RPC method (D-86). After the erasure, the read model has no row of the user. Thus `GET /api/users/:ulid` gets status 404. A change of the user gets status 410, because `load()` throws an error with the code `AGGREGATE_FORGOTTEN` (D-43). The function `register()` is in step 8 of [Add a route](#add-a-route).
+11. Add the tests of the route, of the consumer, and of the RPC method (D-86). After the erasure, the read model has no row of the user. Thus `GET /api/users/:ulid` gets status 404. A change of the user gets status 410, because `load()` throws an error with the code `AGGREGATE_FORGOTTEN` (D-43). The function `register()` is in step 7 of [Add a route](#add-a-route).
 
     `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
@@ -2710,8 +2658,8 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     });
     ```
 
-13. Run `npm run fix` (D-82).
-14. Run `npm run check`.
+12. Run `npm run fix` (D-82).
+13. Run `npm run check`.
 
 These rules of durable-events also apply to personal data:
 
@@ -2731,7 +2679,7 @@ A controller does not load an aggregate (D-21). Thus the `ETag` comes from the r
 
 This recipe needs the result of all recipes before it in the order list. If the project did not do some of these recipes, obey these rules:
 
-- If the project did not do [Add a column for a new state](#add-a-column-for-a-new-state), remove `name` from steps 4, 9, 11, 12, and 13. Also remove the text about the name, for example `(the name can be <code>null</code>)` in step 13. In step 12, do not change the two tests of that recipe.
+- If the project did not do [Add a column for a new state](#add-a-column-for-a-new-state), remove `name` from steps 4, 9, 11, 12, and 13. In step 12, do not change the two tests of that recipe.
 - If the project did not do [Erase personal data](#erase-personal-data), do not change the tests of that recipe. Steps 11 and 12 name these tests.
 - If the project has no route `PUT /api/users/:ulid/name` of [Add a route](#add-a-route), do not add the third test of step 11.
 - In step 12, always change the two tests of the kit.
@@ -2982,7 +2930,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
     ```
 
-11. Change the route tests. Each `PUT` of the email address now sends the `If-Match` header. The function `register()` is in step 8 of [Add a route](#add-a-route).
+11. Change the route tests. Each `PUT` of the email address now sends the `If-Match` header. The function `register()` is in step 7 of [Add a route](#add-a-route).
 
     `test/http/controllers/api/users.test.js`, the function `api()`:
 
@@ -3109,26 +3057,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
     expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null, version: 2 });
     ```
 
-13. Describe the `ETag` and `If-Match` headers in `public/index.html` and in the section API of `README.md` (D-78, D-110).
-
-    `public/index.html`, the cells of the row `PUT /api/users/:ulid/email` after the first cell:
-
-    ```html
-    <td>
-      <code>{ "email": "..." }</code>, and the header <code>If-Match</code> with the
-      <code>ETag</code> of the user
-    </td>
-    <td>204. Without <code>If-Match</code>: 428. For an old <code>ETag</code>: 412.</td>
-    ```
-
-    The last cell of the row `GET /api/users/:ulid`:
-
-    ```html
-    <td>
-      200 <code>{ "ulid": "...", "email": "...", "name": "..." }</code> (the name can be
-      <code>null</code>), and the header <code>ETag</code>
-    </td>
-    ```
+13. Describe the `ETag` and `If-Match` headers in the section API of `README.md` (D-110).
 
     `README.md`, section API, the two rows in the table:
 
@@ -3290,7 +3219,7 @@ A project removes the example before it adds its own features. The example is th
 11. Run `npm run fix`. It also writes `worker-configuration.d.ts` again (D-81).
 12. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
 13. Keep `test/http/router.test.js` and `test/lib/html.test.js`. They do a test of `src/http/router.js` and of `src/lib/html.js`. They do not use the example (D-86).
-14. Remove the rows of the example routes from `public/index.html` (D-78). Keep the header of the table. If the table has no rows, keep an empty `tbody`. In the first paragraph, remove the sentence `The example also has a web page.`
+14. In the first paragraph of `public/index.html`, remove the sentence `The example also has a web page.` (D-78).
 15. Change each place of `README.md` that names a removed file, folder, class, binding, controller, or route (D-110, D-116). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
     - the introduction
     - the sections Quick start, Architecture, Folder layout, and API

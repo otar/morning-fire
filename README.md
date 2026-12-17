@@ -74,7 +74,7 @@ You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contai
 
    The page shows the email address of the user (D-45).
 
-The page `http://localhost:5173/` describes the API (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
+The page `http://localhost:5173/` refers to the section [API](#api) (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
 
 ## Scripts
 
