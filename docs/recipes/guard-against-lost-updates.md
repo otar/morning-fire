@@ -45,7 +45,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
      return { status: 428, code: 'PRECONDITION_REQUIRED', detail: error.message };
    ```
 
-   In `eslint.config.js`, add the two error codes to the list of error codes in the third selector of the rule `no-restricted-syntax` (D-84). Else ESLint refuses them:
+   In `eslint.config.js`, add the two error codes to the third selector of `BASE_SYNTAX` (D-84). Else ESLint refuses them:
 
    ```js
    selector:

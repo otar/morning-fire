@@ -95,7 +95,7 @@ Run each script with `npm run <name>`.
 | `typecheck` | `tsc --noEmit -p jsconfig.json` | Does the type check (D-80). |
 | `types` | `wrangler types` | Writes `worker-configuration.d.ts` again (D-81). |
 | `types:check` | `wrangler types --check` | Makes sure that `worker-configuration.d.ts` agrees with `wrangler.jsonc` (D-81). |
-| `fix` | `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. If ESLint finds an error that it cannot correct, the script stops before Prettier. Run it before the check script (D-82). |
+| `fix` | `wrangler types`, `eslint --fix --fix-type problem,suggestion,layout .`, and `prettier --write .`, in this order | Writes `worker-configuration.d.ts` again, corrects the ESLint problems that ESLint can correct, and formats all files. It does not delete an unused disable comment (D-82, D-129). If ESLint finds an error that it cannot correct, the script stops before Prettier. Run it before the check script (D-82). |
 | `check` | `npm run` for `lint`, `format:check`, `types:check`, `typecheck`, `test`, and `build`, in this order | Runs all checks. This is the check script. The work is done only when this script passes (D-82). |
 
 Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file. If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is usually the cause. Then obey the section [Secrets](#secrets) (D-81, D-93).
@@ -114,12 +114,12 @@ Each library has one job (D-20):
 | durable-events | Keeps the events of the aggregates, and delivers new events to the consumers. |
 | durable-migrations | Runs the migrations of each read-model class. |
 
-The HTTP layer has routers, routes, and controllers (D-40, D-47, D-48):
+The files in `src/http/` are the routers, the routes, and the controllers (D-40, D-47, D-48):
 
 - `src/http/router.js` makes the routers, but it contains no route. The main router sends each request under `/api` to the API router, and each other request to the web router.
 - A file in `public/` comes before the Worker. Thus the web router gets only the paths outside `/api` that match no file in `public/` (D-78).
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
-- A controller validates the input, makes a message, and calls `command()` or `query()` (D-21). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
+- A controller validates the input, makes a message, and calls `command()` or `query()`, not both (D-21, D-135). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
 - An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
 - `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options` (D-128).
@@ -151,6 +151,20 @@ GET /api/users/:ulid
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
 
 The projections are in `src/consumers/projections/`, and the reactors are in `src/consumers/reactors/`. durable-events sorts the paths of the consumers by character code. Thus each projection runs before each reactor (D-124). In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The file names have no numbers (D-50, D-124).
+
+Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file in `src/`. A row gives the files of its layer, and the imports that these files can use. ESLint reports an error for each other import, and for a file of `src/` that is in no row (D-129). Some rules of the layers:
+
+- A controller calls `command()` or `query()`, not both. A read model can contain old data. Thus the aggregate contains each rule that must always be true (D-135).
+- The client does each check that only helps the end user, for example a check of a used email address. The client sends a read request before the write request (D-135).
+- Only a query handler and a projection use a read-model binding. ESLint reads these bindings from `wrangler.jsonc` (D-129).
+- Only durable-events uses the binding of the event store (D-54, D-129).
+- A command handler can use each other binding, and it can call `fetch()` (D-129).
+- An aggregate is synchronous, and it does no input and no output (D-134).
+- ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. ESLint reports a warning for such a comment, and this warning makes the script `lint` fail (D-129).
+
+The self-test files in `lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
+
+A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
 
 The Worker has these Durable Object classes (D-61):
 
@@ -192,6 +206,7 @@ src/
   middleware/         Zeg middleware functions
   lib/                html.js: the HTML helpers
 test/                 the same folders as src/
+lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
 docs/decisions.md     the decisions of the kit
 docs/recipes/         the recipe files that AGENTS.md lists
 ```
@@ -276,7 +291,7 @@ The API router and the web router use the same table. A problem response gets th
 
 - In the first column, each name in capital letters is an error code: the value of the property `code` of the error (D-43).
 - `NOT_FOUND` and `DOMAIN_RULE` are the two error codes of the kit, on a plain Error (D-41). An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. For these two error codes, `detail` is the text of the error. Thus give them only to an error with a text that an end user can read.
-- The ESLint rule `no-restricted-syntax` in `eslint.config.js` contains the list of the error codes of the kit. ESLint refuses an error code that is not in this list, for example `NOT_FUOND` (D-84). The rule finds a wrong error code only in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable. To add an error code, add it to this list.
+- The third selector of the constant `BASE_SYNTAX` in `eslint.config.js` contains the list of the error codes of the kit. ESLint refuses an error code that is not in this list, for example `NOT_FUOND` (D-84). The rule `no-restricted-syntax` finds a wrong error code only in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable. To add an error code, add it to this list.
 - `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
 - The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND` (D-43).
 - The response for a `ConsumerError` is not a problem response and not an error page (D-44). The section [Problem responses](#problem-responses) gives its body.
@@ -364,7 +379,7 @@ This recipe deploys the Worker from a GitHub Actions workflow. The workflow runs
 
 ## Recipes
 
-A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The recipes for both groups are files in `docs/recipes/`. See [Rules for both groups](#rules-for-both-groups).
+A recipe gives the steps or the code for one task. The recipes in this section are for people (D-04). The steps for the row of the admin controllers in [Admin calls](#admin-calls) are an exception. After you approve the row, a coding agent can do these steps (D-73). The recipes for both groups are files in `docs/recipes/`. See [Rules for both groups](#rules-for-both-groups).
 
 ### Admin calls
 
@@ -374,9 +389,53 @@ An admin call is a call of one of these durable-events functions: `stats()`, `li
 - Each admin call is async, and it returns a promise of the result.
 - Each admin call has the options `store` and `binding`. `store` selects another event store instance. `binding` selects another Durable Object binding. By default, the call uses the values of `setupDurableEvents()`.
 - An admin call runs only in the Worker, because it uses the binding `EVENT_STORE`.
-- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use.
-- If you put an admin call into a controller, catch the `ConsumerError` in the controller. Then return your own response. The reason: the router gives status 202 to each `ConsumerError` (D-44). `replay()` and the method `redeliver()` of an aggregate class throw a `ConsumerError`.
+- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use. The kit has no authentication guard. Your authentication guard and a check of the admin role in `src/http/guards/` make sure that only an admin can use the route (D-135).
+- The table `LAYERS` in `eslint.config.js` has no row for admin controllers (D-129, D-135). The row `controller` does not permit an admin call. Thus put the admin controllers in the file `src/http/controllers/api/admin.js`. Then add a row for this file. The steps are below. After you approve the row, a coding agent can do these steps (D-04, D-73).
+- A coding agent does not run an admin call against a deployed Worker, for example in production or in staging. In `vite dev` and in the tests, it can run an admin call (D-04, D-73).
+- If you put an admin call into a controller, catch the `ConsumerError` in the controller. The reason: the router gives status 202 to each `ConsumerError` (D-44). `replay()` and the method `redeliver()` of an aggregate class throw a `ConsumerError`.
+- In an admin controller, write the errors of the admin call to the log. For a `ConsumerError`, write `error.toJSON()`. Then return your own response. The other controllers write no error to the log (D-72).
 - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
+
+To add a row for the admin controllers to `LAYERS`:
+
+1. Put the admin controllers in the file `src/http/controllers/api/admin.js`.
+2. In `eslint.config.js`, add this row to `LAYERS`, directly after the row `controller`:
+
+   ```js
+   {
+     name: 'admin controller',
+     files: ['src/http/controllers/api/admin.js'],
+     imports: ['#/aggregates/*.js', '#/consumers/projections/*.js'],
+     packages: {
+       'durable-events': ['ConsumerError', 'listBehind', 'redeliver', 'replay', 'skip', 'stats'],
+       zod: ['z'],
+     },
+     syntax: [
+       {
+         selector: 'CallExpression[callee.property.name=/^(load|start|save|forget)$/]',
+         message: 'An admin controller does not load, start, save, or forget an aggregate (D-21).',
+       },
+     ],
+   },
+   ```
+
+   For the file `admin.js`, the rules of this row replace the rules of the row `controller`. The row permits the aggregate classes for the method `redeliver()`, and the projections for `replay()`. Its selector finds a call of `load()`, `start()`, `save()`, or `forget()` (D-21, D-84). It finds no other use of an aggregate or of a projection. Thus use an aggregate class only for `redeliver()`, and a projection only for `replay()`.
+
+3. Add a self-test file for the row: `lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
+
+   ```js
+   // A self-test file of the row "admin controller" (D-129).
+   import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
+   // eslint-disable-next-line no-restricted-imports -- an admin controller dispatches no command (D-129)
+   import { command } from '@otar/zeg';
+
+   export async function loadUserController(request) {
+     // eslint-disable-next-line no-restricted-syntax -- an admin controller loads no aggregate (D-21)
+     return Response.json(await UserAggregateRoot.load(request.params.ulid));
+   }
+   ```
+
+4. Run `npm run lint`.
 
 A code block of this section that imports a file of `src/` uses the import alias of the file (D-127). Thus the import path does not depend on the folder of your file.
 
@@ -424,7 +483,7 @@ const delivered = await UserAggregateRoot.redeliver(userUlid);
 ```
 
 - `aggregates` is the number of deliveries without an error. `events` is the number of delivered events.
-- `errors` contains one `{ aggregateUlid, error }` item for each error. For a `ConsumerError`, write `error.toJSON()` to the log.
+- `errors` contains one `{ aggregateUlid, error }` item for each error. For a `ConsumerError`, write `error.toJSON()` to the log (D-72).
 - `UserAggregateRoot.redeliver()` returns the number of delivered events. If a consumer fails, it throws a `ConsumerError`.
 - Without consumers, `redeliver()` throws an error with the code `USAGE` (D-79).
 
@@ -704,7 +763,7 @@ A project starts with the name `morning-fire` (D-06). To rename a project:
 
 ## Rules for both groups
 
-Each rule for both groups, people and coding agents, is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-04). Before you change the code or deploy the Worker, read these rules:
+Each rule for both groups, people and coding agents, is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-04). The steps for the row of the admin controllers in [Admin calls](#admin-calls) are an exception (D-73). Before you change the code or deploy the Worker, read these rules:
 
 - Before the first deploy to production, select the event store instances (D-55): [AGENTS.md, Rules for both groups](AGENTS.md#rules-for-both-groups).
 - Erase personal data with `forget()` (D-73): [docs/recipes/erase-personal-data.md](docs/recipes/erase-personal-data.md).

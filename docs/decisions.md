@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in nineteen rounds of questions from 2026-12-05 to 2026-12-17. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the HTTP layer, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points.
+The owner made the decisions in twenty-four rounds of questions from 2026-12-05 to 2026-12-19. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -42,13 +42,19 @@ To change a decision, change this file first. Then change the documents and the 
 - **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
 - **Web route:** a route with a path outside `/api`. Its controller returns an HTML page (D-40).
 - **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
+- **Authentication guard:** a function in the option `before` of the API router and of the web router. It makes sure that a request is authenticated before a controller runs. Its file is `src/http/guards/authentication.js`. Each other access check, for example the check of the admin role, is a function in the same folder. The kit has no authentication guard (D-121, D-135).
+- **Middleware:** only a Zeg middleware function, in `src/middleware/` (D-70). The itty-router docs use the word "middleware" for a function in the option `before`. In the kit, such a function is the authentication guard or an access check in `src/http/guards/` (D-135).
 - **Problem response:** a response in the form of RFC 9457, with the content type `application/problem+json` (D-42).
 - **Error page:** a small HTML page with the status of an error. The web router returns it (D-42). After a `ConsumerError`, the web router returns a page of the same form with status 202 (D-44).
 - **Error code:** the value of the property `code` of an error, for example `NOT_FOUND` or `INVALID_ULID`. The error codes of the kit are `NOT_FOUND` and `DOMAIN_RULE` (D-41). The member `code` of a problem response is a different value (D-43).
 - **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). The kit has only the HTML helpers, in `src/lib/html.js` (D-128).
+- **Layer:** a kind of file in `src/`, for example the controllers or the aggregates. Each row of the table `LAYERS` in `eslint.config.js` is one layer (D-129).
+- **Read-model binding:** the binding of a read-model class in `wrangler.jsonc`, for example `USERS_READ_MODEL` (D-129).
+- **Self-test file:** a file in `lint-fixtures/`. It contains lines that break the ESLint rules of D-84, D-129, D-134, and D-135. Each such line has a disable comment (D-129).
 - **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
+- **Admin controller:** a controller in the file `src/http/controllers/api/admin.js` that contains an admin call. It makes no message. The kit has no admin controller (D-05, D-129).
 - **Recipe:** a section of `README.md`, or a file in `docs/recipes/`, that gives the steps or the code for one task. This is not the Zeg term "recipe".
 - **Script:** an npm script in `package.json`, for example `check`. The word "command" alone means only a Zeg command. "Shell command" is a separate term.
 - **Shell command:** a command line that is not an npm script, for example `npx wrangler types`.
@@ -65,11 +71,13 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 - **D-02** The kit uses these libraries and tools: Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router.
 - **D-03** The kit has no TypeScript source files. All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-80). **(detail)** One generated declaration file, `worker-configuration.d.ts`, is in the repository (D-81).
-- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call, is in `README.md`.
+- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call against a deployed Worker, is in `README.md`.
+
+  The steps for the row of the admin controllers are an exception. An agent does these steps, but they are in the section "Admin calls" of `README.md` (D-73).
 
   **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-111). A rule for people is in `README.md` (D-110).
 
-- **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication (D-114). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
+- **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication: an authentication guard (D-114, D-135). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
 - **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
 - **D-07** **(detail)** The license is MIT, the same as the three libraries.
 
@@ -138,7 +146,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-23** A query handler reads only read models. It does not load an aggregate.
 - **D-24** Usually, consumers run after `save()`, in the same request. A projection writes a read model. A reactor dispatches a follow-up command. **(detail)** If another request holds the delivery lease of the aggregate, that request delivers the events. After a consumer error, the next `save()` of the aggregate or the cron trigger (D-79) delivers them. Thus, after a response with a 2xx status, a read model can still contain the old data.
 - **D-25** **(detail)** Zeg dispatches run only in the Worker: in controllers and in consumers. Consumers also run in `scheduled()` (D-79). A handler does not call `command()` or `query()`. A follow-up command comes from a reactor (D-24). A Durable Object class never calls `command()` or `query()`. The reason: all writes start in the Worker, and a read-model class keeps only its own read model.
-- **D-26** **(detail)** Zeg gives no context to handlers. Thus a controller puts all request data that a handler needs into the message. A handler imports `env` from `'cloudflare:workers'` for the bindings. The kit keeps no request data in module-level variables, because one isolate serves many requests at the same time.
+- **D-26** A handler imports only `env` from `'cloudflare:workers'`, for the bindings (D-129). For work after the response, a handler does not call `waitUntil()`. A project uses a background command (D-71). **(detail)** Zeg gives no context to handlers. Thus a controller puts all request data that a handler needs into the message. The kit keeps no request data in module-level variables, because one isolate serves many requests at the same time.
 - **D-27** **(detail)** The flow of a write and a read in the example:
 
   ```
@@ -264,7 +272,9 @@ To change a decision, change this file first. Then change the documents and the 
   4. For a write, the controller calls `command()`. For a read, the controller calls `query()`. The controller catches no error. The function in the option `catch` of the router changes each error into a response (D-40, D-44).
   5. The controller returns the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-128).
 
-  **(detail)** A controller writes `request.params.ulid` inline in the message, with no local constant. A write controller returns one fixed status, for example 201 or 204 (D-34, D-49). A controller file can have a local function that is not an export. An example is `ifMatchVersion()` of the recipe "guard against lost updates" (D-112). The tag `html` escapes each value in the page. Thus a value cannot add HTML to the page (D-128).
+  **(detail)** A controller writes `request.params.ulid` inline in the message, with no local constant. A write controller returns one fixed status, for example 201 or 204 (D-34, D-49). The tag `html` escapes each value in the page. Thus a value cannot add HTML to the page (D-128).
+
+  A controller file can have a local function that is not an export. An example is `ifMatchVersion()` of the recipe "guard against lost updates" (D-112). A local function does not call `command()` or `query()`. Only a controller function with `export` in its declaration calls them, and its name ends in `Controller` (D-47, D-135). A controller does not call a second controller (D-135).
 
 - **D-49** A write route that makes no new aggregate returns status 204 without a body. These are a `PUT` route, a `POST` route for an action, and a `DELETE` route. After a `ConsumerError`, the response of such a route gets status 202 with the body `{ ulid }`. **(detail)** The reason: the router makes the 202 response of each route from the error (D-44). The controller of such a route always returns status 204 (D-45, D-48).
 - **D-128** The HTML pages of the Worker use the tag `html` of the kit, in `src/lib/html.js`. The kit uses no template engine and no escape library. `htmlPage()` sets two headers on each HTML page and each error page of the Worker: `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. **(detail)** The exports of `src/lib/html.js` are `html`, `raw()`, and `htmlPage()`:
@@ -280,6 +290,31 @@ To change a decision, change this file first. Then change the documents and the 
   - CSS and scripts are in files in `public/`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. To permit more sources, a project changes the constant of the headers in `src/lib/html.js`.
 
   The JSON responses and the static assets do not get these two headers. The kit has no file `public/_headers` (D-78). Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout. Thus a test does not compare markup across two lines. No test in a browser ran. The result of the policy comes from the rules of the header.
+
+- **D-135** A controller calls `command()` or `query()`, not both. The reason: a read model can contain old data (D-24). If a controller does a check of a read model before a command, two requests at the same time can both pass this check. Thus the aggregate contains each rule that must always be true (D-52). The client does each check that only helps the end user, for example a check of a used email address. The client sends a read request before the write request.
+
+  ESLint finds these forms in a controller (D-26, D-47, D-48):
+  - a function that calls `command()` and `query()`
+  - a call of a second controller: a function with a name that ends in `Controller`
+  - a call of `command()` or `query()` outside a controller function with `export` in its declaration. The name of such a function ends in `Controller`. A class, a default export, and an exported value that is not a function, for example an object, are not controller functions.
+  - a new name for `command` or `query` in the import, also the name of the other function, for example `query as command`
+  - a controller with more than one parameter, or with a rest parameter.
+
+  One authentication guard does the authentication. It runs in the option `before` of the API router and of the web router. It refuses each request by default, and it has a list of the public routes. It can read `env`, for example a secret. It can also read a session store in KV, D1, or a Durable Object, and it can call `fetch()`. It does not call `command()` or `query()`, and it uses no read-model binding (D-25, D-129).
+
+  The authentication guard puts the ID of the end user on the request. The controller puts this ID into the message (D-114). A file in `public/` comes before the Worker (D-78). The authentication guard does not examine a request for such a file. Thus a project puts no private file in `public/`.
+
+  The file of the authentication guard is `src/http/guards/authentication.js`, and its function is `authenticationGuard()`. Each other access check is a function in the same folder, for example the check of the admin role. The check of the admin role runs in the option `before`, after the authentication guard. On an admin route, it refuses an end user that is not an admin. It throws an Error with a new error code, for example `FORBIDDEN` with status 403 (D-41, D-43).
+
+  The kit has no authentication guard, and `LAYERS` has no row for it (D-05). `AGENTS.md` gives the row: the files `src/http/guards/*.js` can import `env` from `cloudflare:workers`. A project that adds the authentication guard also adds this row. It also adds `'#/http/guards/*.js'` to the imports of the row `router`.
+
+  In the option `before`, `request.params` is empty. Thus the list of the public routes uses the method and the path of the request. For a request that is not authenticated, the authentication guard throws an Error with a new error code. The project adds this error code with the steps of `AGENTS.md` (D-41, D-43).
+
+  The test file of the authentication guard is `test/http/guards/authentication.test.js`. It sends three requests with `exports.default.fetch()`: a request to a public route, a request without authentication, and an authenticated request. Each route test of a route that is not public sends an authenticated request (D-86).
+
+  In the kit, "middleware" means only a Zeg middleware function (D-70). `LAYERS` has no row for the admin controllers. The section "Admin calls" of `README.md` gives a row for the file `src/http/controllers/api/admin.js` (D-129).
+
+  **(detail)** An example of the new error code is `UNAUTHENTICATED` with status 401. RFC 9110 requires the header `WWW-Authenticate` in a 401 response. The itty-router docs use the word "middleware" for a function in `before`, and they give it the prefix `with`, for example `withAuthenticatedUser`.
 
 ## Aggregates, events, and the event store
 
@@ -306,13 +341,16 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-53** The example does not make email addresses unique across users. `README.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `README.md` names this pattern.
 - **D-54** The Worker exports the `EventStore` class of durable-events. The kit has no subclass of `EventStore`. **(detail)** The reason: a table or a method of a subclass can break the library (facts 6 and 7).
 - **D-55** `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` links to this rule (D-04). **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`.
+- **D-134** An aggregate is synchronous, and it does no input and no output. It decides only from its events and from the arguments of its method. The command handler gives these arguments (D-22). The command handler uses no read-model binding (D-129), and a controller calls only one of `command()` and `query()` (D-135). Thus the code of the kit gives no value of a read model to an aggregate (D-21, D-23).
+
+  **(detail)** ESLint finds these forms in `src/aggregates/`: an async function, `await`, a call of `then()`, `catch()`, or `finally()`, and a call of `this.save()` (D-52). It also finds the globals `fetch`, `Promise`, `WebSocket`, `caches`, `setTimeout`, and `setInterval`. An aggregate imports only events and `AggregateRoot` of durable-events (D-129).
 
 ## Consumers
 
 - **D-56** **(detail)** `UsersProjection` writes each user event to `UsersReadModel`. Each write has a version guard. Thus an event that comes again, or an older event, changes nothing.
 - **D-57** `WelcomeEmailReactor` dispatches `SendWelcomeEmail` for each `UserRegistered`. It has `static replay = false`. It gives `event.meta.eventUlid` as the idempotency key in the message.
 - **D-58** `SendWelcomeEmailHandler` only writes a log line, because the kit has no email service. It is the handler for an outside effect of D-22. Thus it uses no aggregate.
-- **D-59** **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The recipe file `docs/recipes/add-a-consumer.md` gives these rules (D-112).
+- **D-59** The test `test/consumers/reactors.test.js` finds a reactor that imports a background command (D-88). **(detail)** A consumer waits for each command that it dispatches. A consumer never dispatches a background command (D-71), because the delivery must know if the command failed. If a follow-up command saves an aggregate, the reactor and the handler obey the durable-events README, section "A reactor that makes a new aggregate". The recipe file `docs/recipes/add-a-consumer.md` gives these rules (D-112).
 
 ## Read models
 
@@ -335,9 +373,10 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-70** The kit uses the three middleware functions of the Zeg example Worker (`examples/basic-worker/` of `otar/zeg`), in this order: `logDispatch`, `background`, `traceDispatch`. The kit changes `logDispatch`: it writes each log line as one JSON object (D-77), and it does not write the full error (D-72). **(detail)** `background` also writes each log line as one JSON object (D-77). The files are in `src/middleware/`, outside the glob folders.
 - **D-71** **(detail)** `background` runs a command with `static background = true` through `waitUntil()`. The caller does not wait, and nothing runs the command again after an error. The example has no background command. `AGENTS.md` says: use a background command only for work whose loss after an error is acceptable. `AGENTS.md` also says: never use a background command in a consumer (D-59).
-- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the router writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). The functions that write it are `toProblem()` and `toErrorPage()` in the option `catch` of the API router and of the web router. A controller writes no error to the log. This rule has two exceptions:
+- **D-72** `logDispatch` writes one log line for each dispatch with `console.log()`. The log line contains the kind, the key, the duration, and the result. In a request, only the router writes an error to the log: the full error for status 500, and `error.toJSON()` for a `ConsumerError` (D-44). The functions that write it are `toProblem()` and `toErrorPage()` in the option `catch` of the API router and of the web router. A controller writes no error to the log. This rule has three exceptions:
   - The `background` middleware writes the error of a background command, because no caller gets this error (D-71).
   - In the durable-events pattern "A reactor that makes a new aggregate" (D-59), the consumer writes `error.toJSON()`.
+  - An admin controller writes the errors of an admin call to the log. For a `ConsumerError`, it writes `error.toJSON()` (D-44, D-73).
 
   The kit has no file `src/lib/log.js`. Each place that writes a full error to the log uses this expression: `JSON.parse(JSON.stringify(error ?? null, ['name', 'message', 'code', 'stack', 'cause']))`. The kit has three such places:
   - the status 500 branch of `describeError()` in `src/http/router.js`
@@ -377,7 +416,14 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`. Each consumer class extends `EventConsumer`, and it is the default export of its file (durable-events README, section Consumers, and fact 3).
 - **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. A local `.dev.vars` or `.env` file can change `worker-configuration.d.ts`. The kit does not add the field `secrets` for this case. `AGENTS.md` and `README.md` refer to the section Secrets of `README.md` (D-93). **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `wrangler types` must run again, for example with `npm run fix` (D-82). Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` file. If this file does not exist, it reads the local `.env` files. If such a file adds names to `worker-configuration.d.ts`, the check script passes locally, but it fails in CI (D-90). A missing export or a syntax error in `src/index.js` also changes `worker-configuration.d.ts`.
-- **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. The script `fix` runs `wrangler types`, `eslint --fix .`, and `prettier --write .`, in this order. It does the automatic corrections before the check script. Thus each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs `vitest` in watch mode. **(detail)** The check script also runs ESLint, the format check, the tests, and the build. If ESLint finds an error that it cannot correct, `fix` stops before Prettier. ESLint runs before Prettier, because a correction of ESLint can change the layout. In CI or without a terminal, `test:watch` runs the tests one time. It also runs them one time for a coding agent that sets a known variable, for example `CLAUDECODE` or `AI_AGENT`. The package `std-env` gives the list of these variables.
+- **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. The script `fix` runs `wrangler types`, `eslint --fix --fix-type problem,suggestion,layout .`, and `prettier --write .`, in this order. It does the automatic corrections before the check script. Thus each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs `vitest` in watch mode.
+
+  The option `--fix-type` keeps each unused disable comment. Thus `fix` does not delete the disable comment of a self-test file, and ESLint still reports the error (D-129). An agent or a person deletes an unused disable comment in `test/` with an edit. In `lint-fixtures/`, an agent asks the person first. Each change of the code of the layer rules needs the approval of the person, except a new error code (D-41, D-129). An approved change also includes the deletion of each self-test line that it permits, with its disable comment.
+
+  **(detail)** The check script also runs ESLint, the format check, the tests, and the build. If ESLint finds an error that it cannot correct, `fix` stops before Prettier. ESLint runs before Prettier, because a correction of ESLint can change the layout.
+
+  In CI or without a terminal, `test:watch` runs the tests one time. It also runs them one time for a coding agent that sets a known variable, for example `CLAUDECODE` or `AI_AGENT`. The package `std-env` gives the list of these variables.
+
 - **D-83** **(detail)** The kit uses ESLint with a flat configuration, and Prettier. The rule `no-dupe-keys` is on. Thus ESLint finds two migrations with the same name (D-64). The rule `sort-keys` is off. The reason: sorted object keys in the object literal of the migrations change the order of the migrations. Then the history check of durable-migrations fails. The rule `curly` is `all`, as in Zeg. Prettier formats a template with the tag `html` as HTML (fact 34). The kit accepts this layout (D-128).
 - **D-84** The ESLint rule `no-restricted-syntax` finds six mistakes. Before round 19, only a test or a review found these mistakes:
   - `request.json()` or `req.json()` without `.catch()` directly after it (D-37)
@@ -387,9 +433,62 @@ To change a decision, change this file first. Then change the documents and the 
   - a use of `vi.resetModules` or `vitest.resetModules`, also without a call (D-89)
   - a call of `html()` as a function, not as the tag of a template literal (D-128).
 
-  Each selector of the rule finds only the usual form of its mistake. For example, it does not find an error code in a variable. The third selector contains the list of the error codes of the kit. A project adds each new error code to this list (D-41, D-116).
+  Each selector of the rule finds only the usual form of its mistake. For example, it does not find an error code in a variable. The constant `BASE_SYNTAX` of `eslint.config.js` contains the six selectors. Its third selector contains the list of the error codes of the kit. A project adds each new error code to this list (D-41, D-116).
 
-  **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The third group of this rule is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). The kit has no second ESLint rule for them. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
+  The layer rules add more selectors for the files of `src/` (D-129). The self-test file `lint-fixtures/test/base.js` has one line for each of the six mistakes. Each block of a layer gives the six selectors again. Thus the self-test file of the controller also contains five of the six mistakes. The self-test file of the Worker entry contains the sixth mistake (D-129).
+
+  **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The constant `BASE_IMPORT_PATTERNS` contains the groups of this rule. Its third group is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). In `src/`, the rule `no-restricted-syntax` forbids a dynamic `import()`, and only the Worker entry uses `import.meta.glob` (D-129). The kit has no ESLint rule for a JSDoc type. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
+
+- **D-129** Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file in `src/`. A row gives the files of the layer and the files of `src/` that the layer can import. It also gives the names that the layer can import from each package. ESLint reports an error for each other import. ESLint also reports an error for a file of `src/` that is in no row, for example `src/services/email.js` or `src/commands/sub/X.js`.
+
+  The person decides each change of the code of the layer rules in `eslint.config.js`:
+  - the table `LAYERS`
+  - each constant that a row of `LAYERS` uses, for example `CONTROLLER_SYNTAX`
+  - each function and each block that makes the layer rules, for example `layerBlock()` and the block `kit/layer/none`.
+
+  A coding agent asks the person before it changes this code. The reason: a list of the forbidden imports does not find a new package, for example an email library in a reactor. A list of the permitted imports finds it. A new error code is the exception, because the steps for a new error code add it to `BASE_SYNTAX` (D-41, D-84). An approved change of this code includes the deletion of each self-test line that the change permits, with its disable comment.
+
+  ESLint also finds these mistakes in `src/`:
+  - an import of a handler. Only Zeg calls a handler (D-25).
+  - a read-model binding outside a query handler and a projection (D-21, D-23, D-124). A command handler can use each other binding, except the binding of the event store. It can also call `fetch()`.
+  - the binding of the event store. Only durable-events uses it (D-54).
+  - `env` in a form other than `env.NAME`: `env` as a value, a new name for `env` in the import, and `env[name]` (D-26). The shorthand `{ env }` is also an error. An object key and a name after a dot are not errors, for example `{ env: 'staging' }` and `body.env`. A read-model class is the exception: its constructor gives `env` to `super()`.
+  - `env.valueOf()`. This call returns the object with all bindings (D-26).
+  - in a read-model class: `env.NAME`, `this.env`, `ctx.exports`, `this.ctx.exports`, and each use of `env` as a value other than the argument of `super()`. A destructuring of `exports` from `ctx` or `this.ctx` is also an error, for example `const { exports } = ctx`. The constructor has the parameters `ctx` and `env`, and the class does not use the object `arguments`. A read-model class keeps only its own read model (D-25).
+  - a dynamic `import()`, and `import.meta.glob` outside the Worker entry (D-123).
+  - in the Worker entry: each use of the router other than `router.fetch(request)`, and a new name for the router in the import. itty-router gives each argument after the request to each function of the routers (D-26).
+  - in the Worker entry: a `fetch()` with a parameter other than `request`, a `scheduled()` with more than one parameter, and the object `arguments`. These rules also apply to a method or a field of a class. The default export has the form `export default { ... }`, without a getter or a setter for `fetch` or `scheduled`. Thus the Worker entry gets no binding from `fetch()` or `scheduled()` (D-26).
+  - in a command handler: a second import of an aggregate (D-22).
+
+  A read-model file contains only the read-model class. For other code, use a function in the same file. The selectors of the constructor examine each class of the file. Thus they also find a read-model class that extends an alias of `DurableObject`, a local base class, or no class (D-25). ESLint finds a second class only by the parameters of its constructor. For a second class without a constructor, or with `constructor()`, `constructor(ctx)`, or `constructor(ctx, env)`, this rule stays a written rule.
+
+  ESLint reads the bindings from `durable_objects.bindings` of `wrangler.jsonc`, also from each environment in the field `env` of `wrangler.jsonc`. The binding of a class with a name that ends in `ReadModel` is a read-model binding (D-50). The binding of the class `EventStore` is the binding of the event store.
+
+  ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. It reports a warning for each such comment, and this warning makes the script `lint` fail (D-84). Thus a comment cannot stop a rule of this decision. For an exception, the person changes one row of `LAYERS`.
+
+  The self-test files in `lint-fixtures/` have the folders of `src/`. Each block of a layer also applies to the same paths in `lint-fixtures/`, for example `lint-fixtures/src/index.js`. Each line that breaks a rule has a disable comment, and it has only one forbidden name. If a rule does not find such a line, ESLint reports the disable comment as unused, and the script `lint` fails (D-82). A project that adds a row to `LAYERS` also adds a self-test file for the row.
+
+  The self-test file of the Worker entry has no line for the form `export { worker as default }`. The self-test line of the default export stays on `export default new ClassEntry()`.
+
+  The self-test files operate only if ESLint reports each unused disable comment as an error, and if ESLint reads `lint-fixtures/`. Thus `AGENTS.md` forbids a change of `linterOptions` and an ignore entry for `lint-fixtures/`.
+
+  In a query handler, ESLint does not find a binding that is not a read-model binding. It does not find a projection that writes a second read model, or two calls of `load()` in one command handler. Thus D-22, D-23, and D-124 stay written rules for these forms. It also does not find a reactor that imports a background command. The test `test/consumers/reactors.test.js` finds it (D-59, D-88).
+
+  **(detail)** The selectors of the bindings find only the form `env.NAME`. The selectors of the forms of `env` find the usual form of each other use. Thus a binding can have the same name as a class or a variable.
+
+  The selector of the forms of `env` also finds a parameter or a variable with the name `env`, also in a destructuring, for example `constructor({ appUlid, env })`. Thus a destructuring gives a field with the name `env` a new name, for example `{ env: environment }`. A read-model class reads such a field with a dot, for example `app.env`.
+
+  A small reader in `eslint.config.js` removes a byte order mark, the comments, and the trailing commas of `wrangler.jsonc`. The kit always has a binding of the class `EventStore` (D-61). If the reader finds no such binding, ESLint stops with an error. Thus an error of the reader cannot stop the selector for the binding of the event store.
+
+  The self-test files use the bindings `SELF_TEST_READ_MODEL` and `SELF_TEST_EVENT_STORE`. Thus they do not depend on the bindings of a project. `tsc`, Vitest, and the build do not read `lint-fixtures/`. For a file in no row, ESLint reports the error on line 1. Thus line 1 of such a self-test file is the comment `// eslint-disable-line no-restricted-syntax`. If an approved change makes such a file match a row, the change also deletes this comment.
+
+  The self-test files have these limits:
+  - They find only a change that makes one of their lines correct. For example, they do not find a new folder in a row if no line imports a file of this folder.
+  - They cannot find a change of the option `noInlineConfig`. This option applies only to `src/`, because the self-test files need their disable comments.
+  - No self-test file examines the reader of `wrangler.jsonc`.
+  - A module has only one default export. Thus the self-test file of the Worker entry has a line for only one form of the default export.
+
+  Each selector finds only the usual form of its mistake (D-84). ESLint examines one file at a time. It does not see a value that comes from another file. It does not find a call of the global `fetch()` outside an aggregate, two `command()` calls in one controller, or a form such as `const ask = query`. It also does not find a form such as `const { ctx: c } = this` in a read-model class. In the Worker entry, it does not examine a function from a variable, for example `{ fetch: handler }`, or another handler such as `queue()`.
 
 ## Tests
 
@@ -402,9 +501,9 @@ To change a decision, change this file first. Then change the documents and the 
 
   If a route has a path ULID, its tests send an unknown ULID and a ULID that is not valid (D-35). Each of these requests gets status 404. The examples of the kit and of the recipes obey this rule. `test/http/router.test.js` also does a test of `toErrorPage()`, and of the 404 problem response and the 404 error page for a path that no route handles (D-40). The recipe "remove the example" keeps this file.
 
-  **(detail)** Each route has a test of the success. If the route has a body or a query string, it also has a test of the status 400. A project without a cron trigger has no cron test (D-79). The test layers:
+  **(detail)** Each route has a test of the success. If the route has a body or a query string, it also has a test of the status 400. A project without a cron trigger has no cron test (D-79). The test of each part:
 
-  | Layer | Method |
+  | Part | Method |
   | --- | --- |
   | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error |
   | Consumer | `testEvent()`, then `handle()` |
@@ -412,6 +511,7 @@ To change a decision, change this file first. Then change the documents and the 
   | Route | `exports.default.fetch()` from `'cloudflare:workers'`, with a setup file that imports `'cloudflare:test'` (D-88) |
   | Problem response | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response. For a `ConsumerError`: status 202 and the body `{ ulid }`. |
   | Error page | `toErrorPage()` with a fake error, then the status, the content type, the two headers of `htmlPage()`, and the text of the page. For a `ConsumerError`: the page with status 202. |
+  | Authentication guard | `exports.default.fetch()` from `'cloudflare:workers'`: a request to a public route, a request without authentication, and an authenticated request. The kit has no authentication guard (D-135). |
   | Cron | `exports.default.scheduled()` from `'cloudflare:workers'`: `scheduled()` calls `redeliver()` and `stats()` |
 
   The type of `exports.default` has no method `scheduled()`. Thus the cron test casts `exports.default` with JSDoc, first to `unknown` and then to `{ scheduled(): Promise<unknown> }`. This form passes the type check (D-80). The cron test does not import `src/index.js`.
@@ -429,7 +529,12 @@ To change a decision, change this file first. Then change the documents and the 
   - A test of an HTML page does not compare markup across two lines (D-128).
 
 - **D-87** **(detail)** `npm run coverage` writes a coverage report with `@vitest/coverage-istanbul`. The reason: the Workers Vitest plugin does not support V8 coverage (fact 24). The report has no threshold, and the check script does not run it.
-- **D-88** **(detail)** A test file has the name of its source file and the extension `.test.js`. Vitest runs only the files `test/**/*.test.js`. The setup file `test/setup.js` imports `'cloudflare:test'`. This import runs `src/index.js` before the tests of each file. Thus `Zeg()` and `setupDurableEvents()` run before each test file.
+- **D-88** The file `test/consumers/reactors.test.js` has no source file. Thus it is the exception to the name rule of the test files. It makes sure that no reactor imports a background command (D-59). If an approved change of `LAYERS` permits a command in a projection, the same change makes the test also read `src/consumers/projections/` (D-129).
+
+  **(detail)** The test reads the text of each reactor and the class of each command. The recipe "remove the example" keeps this file.
+
+  A test file has the name of its source file and the extension `.test.js`. Vitest runs only the files `test/**/*.test.js`. The setup file `test/setup.js` imports `'cloudflare:test'`. This import runs `src/index.js` before the tests of each file. Thus `Zeg()` and `setupDurableEvents()` run before each test file.
+
 - **D-89** **(detail)** Each test file gets its own module state and its own storage. Each `Zeg()` call replaces all pairs and all middleware functions. Thus a `Zeg()` call in a test replaces the handlers of `src/index.js` for the tests that come after it in that file. A test does not use `vi.resetModules()`. The reason: a reset makes new class objects, and then `instanceof` fails.
 
 ## CI and deploy
@@ -467,7 +572,13 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
 
+  The steps for the row of the admin controllers are the exception. After the person approves the row, an agent does these steps (D-129). They are in the section "Admin calls" of `README.md`. These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
+
+  A run of an admin call against a deployed Worker, for example in production or in staging, stays a task for people (D-04). In `vite dev` and in the tests, an agent can run an admin call.
+
   A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
+
+  **(detail)** An example of a run in the tests is the cron test: `scheduled()` calls `redeliver()` and `stats()` (D-86).
 
 - **D-110** `README.md` is for people. It contains the purpose, the quick start, the architecture, the scripts, and the folder layout. It also contains the deploy, the recipes for people (D-17, D-73, D-77, D-91, D-93), and the version list (D-13). It also gives the steps to rename a project (D-06), and links to the rules for both groups (D-04).
 - **D-111** `AGENTS.md` is for coding agents. It contains these parts:
@@ -494,7 +605,7 @@ To change a decision, change this file first. Then change the documents and the 
   - `guard-against-lost-updates.md`: guard against lost updates with `ETag` and `If-Match` (D-73)
   - `remove-the-example.md`: remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
-- **D-114** `AGENTS.md` shows the place for authentication. The controller makes sure that the request is authenticated. Then the controller puts the ID of the end user into the message.
+- **D-114** `AGENTS.md` shows the place for authentication: one authentication guard for the API router and the web router, in `src/http/guards/authentication.js` (D-121, D-135). The authentication guard makes sure that the request is authenticated. Then it puts the ID of the end user on the request. The controller puts this ID into the message (D-26).
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
 - **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md` and the flow in its section "Jobs of the libraries" use the names of the example as patterns. The recipe files in `docs/recipes/` also use these names. `README.md` always describes the project.
 - **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
@@ -528,17 +639,18 @@ To change a decision, change this file first. Then change the documents and the 
     middleware/         Zeg middleware functions
     lib/                html.js: the HTML helpers
   test/                 the same folders as src/
+  lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
   docs/decisions.md     this file
   docs/recipes/         one file for each recipe (D-111)
   ```
 
-- **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
+- **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). A project puts its authentication guard and its other access checks in `src/http/guards/` (D-135). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
 - **D-122** **(detail)** The kit keeps at least one pair in `src/commands/` and one in `src/queries/`. If a project removes all pairs of one kind, it must also remove the option of that kind from `Zeg()`. The reason: Zeg stops the Worker for a glob output with no files (fact 4).
 - **D-123** **(detail)** Each glob reads only the top level of its glob folder (`*.js`). The glob of the consumers has two patterns: `./consumers/projections/*.js` and `./consumers/reactors/*.js`. Zeg and durable-events do not get a file in a subfolder of a glob folder. The patterns of `import.meta.glob` stay relative, in `src/index.js` and in the tests. The import alias does not apply to them (D-127). The keys of a hand-written glob output also stay relative, for example the key `'../src/commands/SendWelcomeEmailHandler.js'` in `test/index.test.js` (D-89). A glob with an alias operates, but its keys have a different form (fact 29).
 - **D-124** The folder of a consumer sets its order. Each projection runs before each reactor. The file names have no numbers (D-50). **(detail)** durable-events sorts the paths of a glob by character code (durable-events `src/config.js`). The path `./consumers/projections/` comes before the path `./consumers/reactors/`. In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The durable-events README gives numbers in the file names. The kit does not need these numbers. A projection writes only its own read model. A reactor uses only the event, not a read model (durable-events README, section Consumers).
 - **D-125** **(detail)** An aggregate class extends `AggregateRoot`, and it is the default export of its file in `src/aggregates/`. In `applyEvents()`, a `switch (true)` with `instanceof` cases gives each case the type of its event class (D-80). An aggregate has no field with the names `ulid`, `version`, `unsavedEvents`, `recordThat`, `save`, or `withMetadata`. `AggregateRoot` uses these names, and `load()`, `start()`, and `fromHistory()` throw a `USAGE` error for such a field (durable-events `src/aggregate-root.js`, constant `RESERVED`).
 - **D-126** **(detail)** The Worker entry `src/index.js` has this order: `Zeg()`, `setupDurableEvents()`, the class exports, and the default export.
-- **D-127** An import of a file from another folder uses an import alias of the form `#/<folder>/<file>.js`, for example `import UserRegistered from '#/events/UserRegistered.js';`. This rule applies to the source files and to the test files. It also applies to an import that goes down into a folder: `src/index.js` imports `#/http/router.js`. A relative import with `./` is only for a file in the same folder. The patterns of `import.meta.glob` stay relative (D-123). The field `imports` of `package.json` has one entry: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry. Node.js accepts an import that starts with `#/` only from versions 24.14.0 and 25.4.0. Thus the range of `engines.node` starts at 24.14.0 (D-14, fact 35). The entry also gives the path `#/index.js` to the Worker entry. No ESLint rule blocks this path, and no code imports the Worker entry. **(detail)** The field `imports` of `package.json` is the only configuration (fact 28). The ESLint rule `no-restricted-imports` forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84). This rule does not examine a JSDoc type, a dynamic `import()`, or a glob pattern (fact 30). The alias rule also applies to a JSDoc type and to a dynamic `import()`. A wrong alias makes the type check fail with the error TS2307 (D-80). The kit has no alias for `test/`. A test helper stays in the folder of its test, or the project adds an alias for `test/`. The order of the imports in a file is: the packages, then the import aliases in alphabetical order, then the files of the same folder.
+- **D-127** An import of a file from another folder uses an import alias of the form `#/<folder>/<file>.js`, for example `import UserRegistered from '#/events/UserRegistered.js';`. This rule applies to the source files and to the test files. It also applies to an import that goes down into a folder: `src/index.js` imports `#/http/router.js`. A relative import with `./` is only for a file in the same folder. The patterns of `import.meta.glob` stay relative (D-123). The field `imports` of `package.json` has one entry: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry. Node.js accepts an import that starts with `#/` only from versions 24.14.0 and 25.4.0. Thus the range of `engines.node` starts at 24.14.0 (D-14, fact 35). The entry also gives the path `#/index.js` to the Worker entry. No code imports the Worker entry. In `src/`, no row of `LAYERS` permits this path (D-129). In `test/`, no ESLint rule blocks it. **(detail)** The field `imports` of `package.json` is the only configuration (fact 28). The ESLint rule `no-restricted-imports` forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84). This rule does not examine a JSDoc type, a dynamic `import()`, or a glob pattern (fact 30). The alias rule also applies to a JSDoc type and to a dynamic `import()`. A wrong alias makes the type check fail with the error TS2307 (D-80). The kit has no alias for `test/`. A test helper stays in the folder of its test, or the project adds an alias for `test/`. The order of the imports in a file is: the packages, then the import aliases in alphabetical order, then the files of the same folder.
 
 ## Process
 
@@ -632,7 +744,7 @@ The facts come from the examination of the libraries, from the spike, from the r
     - the lease of a delivery (D-24)
     - the `engines.node` range (D-14)
     - the `jsconfig.json` settings (D-80) and `.prettierignore` (D-81)
-    - the cron test layer (D-86) and the Istanbul coverage (D-87)
+    - the cron test (D-86) and the Istanbul coverage (D-87)
     - the cron trigger after the removal of all consumers (D-79, D-112)
     - the reasons of D-12, D-25, D-44, D-75, D-76, and D-115.
   - The **(detail)** mark now shows only the proposals, the details, and the library facts. The answers of the owner have no mark.
@@ -706,7 +818,7 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The repository `otar/durable-events` is public (D-11).
   - `README.md` and `AGENTS.md` have no text about the private repository now (D-11).
 - Revision 6, 2026-12-07: the answers of round 16. The changes:
-  - The HTTP layer has routers, routes, and controllers (D-40, D-47, D-48):
+  - The files in `src/http/` are the routers, the routes, and the controllers (D-40, D-47, D-48):
     - `src/http/router.js` contains the configuration of the routers, the problem responses, and the error pages. `src/http/problem.js` is removed.
     - `src/http/routes/api.js` and `src/http/routes/web.js` contain the lists of the routes.
     - The controllers are in `src/http/controllers/api/` and `src/http/controllers/web/`. Each controller writes its `z.object()` inline (D-30).
@@ -756,3 +868,27 @@ The facts come from the examination of the libraries, from the spike, from the r
   - The recipes moved from `AGENTS.md` to `docs/recipes/`, one file for each recipe. `AGENTS.md` keeps a table of the recipe files. Thus each session loads one third of the text that it loaded before (D-111, D-112).
   - Without the field `secrets`, `wrangler types` also reads a local `.dev.vars` or `.env` file. `AGENTS.md` and `README.md` give this cause. For a local `.env` file with only Wrangler variables, a project adds an empty list to `secrets.required`. The section Secrets of `README.md` gives this step (D-81, D-93).
   - `.gitignore` also contains `.env*`. Wrangler reads a local `.env` file, for example for `CLOUDFLARE_API_TOKEN`.
+- Revision 10, 2026-12-18 and 2026-12-19: the answers of rounds 20 to 24. The changes:
+  - Each row of the table `LAYERS` in `eslint.config.js` is a layer. A row gives the permitted imports of its layer. ESLint reports an error for each other import, and for a file of `src/` that is in no row. A coding agent asks the person before it changes `LAYERS` (D-129).
+  - ESLint reads the read-model bindings and the binding of the event store from `wrangler.jsonc`. Only a query handler and a projection use a read-model binding. A command handler can use each other binding except the binding of the event store, and it can call `fetch()`. A command handler imports one aggregate (D-22, D-129).
+  - ESLint finds the usual forms of `env` other than `env.NAME`, also `env.valueOf()`. An object key and a name after a dot are not forms of `env`, for example `{ env: 'staging' }` and `body.env`. ESLint also finds each use of the router in the Worker entry other than `router.fetch(request)` (D-26, D-129).
+  - In the Worker entry, `fetch()` has one parameter with the name `request`, and `scheduled()` has one parameter or none. These rules also apply to a method or a field of a class. The default export of the Worker entry has the form `export default { ... }`, without a getter or a setter for `fetch` or `scheduled`. The Worker entry and the read-model classes do not use the object `arguments` (D-26, D-129).
+  - The constructor of a read-model class has the parameters `ctx` and `env`. A read-model class does not use `ctx.exports` or `this.ctx.exports`. It also does not get `exports` from `ctx` in a destructuring, for example `const { exports } = ctx` (D-25, D-129).
+  - A read-model file contains only the read-model class. For other code, use a function in the same file. ESLint finds a second class only by the parameters of its constructor. For a second class without a constructor, or with `constructor()`, `constructor(ctx)`, or `constructor(ctx, env)`, this rule stays a written rule (D-129).
+  - An aggregate is synchronous, and it does no input and no output (D-134).
+  - A controller calls `command()` or `query()`, not both. Only a controller function with `export` in its declaration calls them, and its name ends in `Controller`. A controller does not call a second controller. The selector of the new names of `command` and `query` also finds the name of the other function, for example `query as command` (D-48, D-135).
+  - One authentication guard does the authentication. It runs in the option `before` of the routers. In revision 9 and earlier, authentication was in the controller (D-05, D-114, D-135).
+  - The authentication guard and the other access checks are in `src/http/guards/`. The check of the admin role is one of these access checks (D-121, D-135).
+  - A handler imports only `env` from `cloudflare:workers`. For work after the response, a project uses a background command (D-26, D-71).
+  - ESLint ignores each inline configuration comment in `src/`. It reports a warning for each such comment, and this warning makes the script `lint` fail (D-129).
+  - The self-test files in `lint-fixtures/` contain lines that break the rules, with one forbidden name on each line. If a rule does not find a line, ESLint reports the unused disable comment. The script `fix` keeps these comments (D-82, D-129). The self-test file of the Worker entry has no line for the form `export { worker as default }` (D-129).
+  - The person decides each change of the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception. An approved change of this code includes the deletion of each self-test line that the change permits (D-82, D-129).
+  - An agent or a person deletes an unused disable comment in `test/` with an edit (D-82).
+  - The test `test/consumers/reactors.test.js` makes sure that no reactor imports a background command. If an approved change of `LAYERS` permits a command in a projection, the same change makes the test also read `src/consumers/projections/` (D-59, D-88).
+  - D-84 names the constants `BASE_SYNTAX` and `BASE_IMPORT_PATTERNS` of `eslint.config.js`.
+  - An admin controller writes the errors of an admin call to the log (D-72). The section "Admin calls" of `README.md` gives a row of `LAYERS` for the file `src/http/controllers/api/admin.js`, and the steps that add the row. After the person approves this row, an agent does these steps (D-04, D-73, D-129, D-135).
+  - An agent does not run an admin call against a deployed Worker, for example in production or in staging. In `vite dev` and in the tests, an agent can run an admin call (D-04, D-73).
+  - A project with an authentication guard has the test file `test/http/guards/authentication.test.js`. In such a project, each route test of a route that is not public sends an authenticated request (D-86, D-135).
+  - In `src/`, no row of `LAYERS` permits the path `#/index.js`. Before, no ESLint rule blocked this path (D-127, D-129).
+  - The answers of the owner moved before the **(detail)** mark (D-04, D-26, D-59, D-82, D-88, D-121, D-129, D-135).
+  - New terms: admin controller, authentication guard, layer, middleware, read-model binding, and self-test file.
