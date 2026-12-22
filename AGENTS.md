@@ -39,7 +39,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Route:** an HTTP method and a path, and the controller that itty-router calls for them (D-47).
 - **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
 - **Web route:** a route with a path outside `/api`. Its controller returns an HTML page, or a redirect after a change (D-40, D-136).
-- **Route name:** the name of a route in the table `ROUTES` of `src/lib/routes.js`, for example `users.show` (D-141).
+- **Route name:** the name that `named()` of `src/lib/routes.js` gives to a route, for example `users.show` (D-141).
 - **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
 - **Authentication guard:** a function in the option `before` of the API router and of the web router. It makes sure that a request is authenticated before a controller runs. Its file is `src/http/guards/authentication.js` (D-121, D-135).
 - **Admin controller:** a controller in the file `src/http/controllers/api/admin.js` that contains an admin call of durable-events, for example `replay()`. It makes no message. The kit has no admin controller (D-05, D-129).
@@ -209,15 +209,17 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 
 - Put only the routers, the routes, the controllers, the problem responses, and the error-page responses in `src/http/` (D-121). If the project has authentication, put the authentication guard and the other access checks in `src/http/guards/` (D-121, D-135).
 - Do not add a route to `src/http/router.js`. This file contains only the configuration of the routers (D-40).
-- Give each route a name in the table `ROUTES` of `src/lib/routes.js`. The table gives the path of each route (D-141).
-- Name a route with the noun of its path, a dot, and the action (D-50, D-141). The action is `index` for a list, `show` for one item, `store` for a create, and `destroy` for an erasure. For each other route, the action is the last part of the path, for example `email`.
-- Start the name of an API route with `api.`, for example `api.users.store`. In the table, write its path without `/api`. The API router has the base path `/api` (D-40, D-141).
 - Add each API route to `apiRoutes()` in `src/http/routes/api.js`. Add each web route to `webRoutes()` in `src/http/routes/web.js` (D-40, D-47).
-- In these two files, get each path with `routePath()`, for example `router.post(routePath('api.users.store'), registerUserController)`. ESLint refuses each other form of a path (D-129, D-141).
+- In these two files, give each route its name and its path with `named()` of `src/lib/routes.js`. An example is `router.get(named('users.show', '/users/:ulid'), getUserController)`. ESLint refuses each other form of a path (D-129, D-141).
+- Name a route with the noun of its path, a dot, and the action (D-50, D-141). The action is `index` for a list, `show` for one item, `store` for a create, and `destroy` for an erasure. For each other route, the action is the last part of the path, for example `email`.
+- Start the name of an API route with `api.`, for example `api.users.store`. Write its path without `/api`. The API router has the base path `/api` (D-40, D-141).
+- Give each name to only one route. If two routes get the same name, the Worker does not start (D-141). In `vite dev`, no error shows this mistake. The tests find it.
 - In a controller and in a view, make the URL of a route with `route(name, params, query)` of `src/lib/routes.js`. For example, `route('users.show', { ulid })` gives `/users/<ULID>` (D-141).
 - Put the values of the path into `params`. Put the fields of the query string into `query`. For a missing parameter and for an unknown field of `params`, `route()` throws an error (D-141).
 - Give a field to `query` only if it has a value. For the value `null` or `undefined`, `route()` throws an error (D-141).
-- In the code of `src/`, write the path of a route only in the table `ROUTES` (D-141).
+- Write each route name exactly. The type check does not find a wrong name. For a wrong name, `route()` throws an error, and the response gets status 500 (D-141).
+- Call `route()` and `redirect()` only in a function. At the start of a module, the routes have no names, and `route()` throws an error (D-141).
+- In the code of `src/`, write the path of a route only in the call of `named()` (D-141).
 - Put each API controller in `src/http/controllers/api/`. Put each web controller in `src/http/controllers/web/` (D-47).
 - Put the controllers of one aggregate type and one kind in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` (D-47).
 - Name a controller with the name of its message in lower camel case and `Controller`, for example `registerUserController` (D-47, D-50). Use this rule for the API controllers and for the web controllers. The folder shows the kind (D-47).
@@ -334,7 +336,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - Run the authentication guard in the option `before` of the API router and of the web router (D-135).
 - In the authentication guard, refuse each request by default. Keep a list of the public routes (D-135).
 - In the option `before`, `request.params` is empty. Thus compare the method and the path of the request with the list (D-135).
-- If the path of a public route has no parameter, get this path for the list with `route()`, for example `route('sessions.store')` (D-135, D-141).
+- If the path of a public route has no parameter, get this path for the list with `route()`, for example `route('sessions.store')`. Make this list in the function `authenticationGuard()`, not at the start of the module (D-135, D-141).
 - In the authentication guard, you can read `env` and call `fetch()`, for example for a secret or a session store (D-135). Get the stub of a store with `store()` (D-137, D-139).
 - In the authentication guard, do not call `command()` or `query()`. Also do not use a read-model binding in it (D-25, D-135).
 - For a request that is not authenticated, throw an Error with a new error code. An example is `UNAUTHENTICATED` with status 401. Do the steps for a new error code in [Errors and log lines](#errors-and-log-lines) (D-41, D-135). RFC 9110 requires the header `WWW-Authenticate` in a 401 response.
@@ -515,7 +517,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - If the route has a path ULID and a body, send a body that is valid in these two tests. A body that is not valid gets status 400 before the handler loads the aggregate (D-35, D-86).
 - In a web route test, examine the two headers of `htmlPage()` on the page and on the error page (D-86, D-128).
 - In a web route test for a change, give the option `redirect: 'manual'` to `exports.default.fetch()`. Then the test reads the status 303 and the header `location` (D-136).
-- In a route test, write each path as text. Do not use `route()` in it. Then the test finds a wrong path in the table `ROUTES` (D-86, D-141).
+- In a route test, write each path as text. Do not use `route()` in it. Then the test finds a wrong path in a routes file (D-86, D-141).
 - In a test of an HTML page, do not compare markup across two lines (D-128).
 - For a new aggregate, start the aggregate test with `fromHistory()` and no events, not with `start()` (D-86).
 - In an aggregate test, compare the code of an error: `toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))` (D-86).

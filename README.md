@@ -119,7 +119,7 @@ The files in `src/http/` are the routers, the routes, and the controllers (D-40,
 - `src/http/router.js` makes the routers, but it contains no route. The main router sends each request under `/api` to the API router, and each other request to the web router.
 - A file in `public/` comes before the Worker. Thus the web router gets only the paths outside `/api` that match no file in `public/` (D-78).
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
-- Each route has a name in `src/lib/routes.js`, for example `users.show`. The table `ROUTES` of this file gives the path of each route. `routePath()` returns this path for the lists of the routes. `route()` returns the URL of a route, and `redirect()` returns a redirect to a route (D-141).
+- Each route has a name, for example `users.show`. The lists of the routes give each route its name and its path with `named()` of `src/lib/routes.js`. `route()` returns the URL of a route, and `redirect()` returns a redirect to a route (D-141).
 - A controller validates the input, makes a message, and calls `command()` or `query()`, not both (D-21, D-135). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
 - An API controller returns JSON. A web controller gives the data of the page to a page view of `src/views/pages/`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-140). After a change, a web controller returns `redirect()` with the name of the next route. The response gets status 303 (D-136, D-141). A view makes the page with the tag `html`. The tag escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
@@ -170,7 +170,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - Only durable-events uses the binding of the event store (D-54, D-129).
 - A command handler can use each other binding, and it can call `fetch()` (D-129).
 - An aggregate is synchronous, and it does no input and no output (D-134).
-- The lists of the routes get each path with `routePath()` of `src/lib/routes.js` (D-141).
+- The lists of the routes give each route its name and its path with `named()` of `src/lib/routes.js` (D-141).
 - A view imports only `src/lib/html.js`, `src/lib/routes.js`, and other views. A controller and the router import only a page view. They do not import `html` or `raw` (D-140, D-141).
 - Only `readModel()` and `store()` of `src/lib/durableObjects.js` call `getByName()` (D-62, D-139).
 - ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. ESLint reports a warning for such a comment, and this warning makes the script `lint` fail (D-129).

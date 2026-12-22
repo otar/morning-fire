@@ -227,15 +227,15 @@ const WORKER_ENTRY_SYNTAX = [
   },
 ];
 
-// The path of each route is in the table ROUTES of src/lib/routes.js. A routes file gets it with
-// routePath(). The selector finds each other first argument in a call of a method of the router,
-// also in a chain (D-141).
+// A routes file gives each route its name and its path with named() of src/lib/routes.js. The
+// selector finds each other first argument in a call of a method of the router, also in a chain
+// (D-141).
 const ROUTES_SYNTAX = [
   {
     selector:
-      "CallExpression[callee.property.name=/^(?:all|delete|get|head|options|patch|post|put)$/]:not([arguments.0.callee.name='routePath'])",
+      "CallExpression[callee.property.name=/^(?:all|delete|get|head|options|patch|post|put)$/]:not([arguments.0.callee.name='named'])",
     message:
-      "Get the path of a route with routePath() of src/lib/routes.js, for example router.get(routePath('users.show'), getUserController) (D-141).",
+      "Give a route its name and its path with named() of src/lib/routes.js, for example router.get(named('users.show', '/users/:ulid'), getUserController) (D-141).",
   },
 ];
 
@@ -386,7 +386,8 @@ const READ_MODEL_SYNTAX = [
 // authentication guard and no row for the admin controllers. AGENTS.md and README.md give these
 // rows (D-135). Revision 11 added the rows store, stub helpers, and view, the selector getByName,
 // and NO_HTML_SYNTAX (D-137, D-139, D-140). Revision 12 added ROUTES_SYNTAX, and the import of
-// src/lib/routes.js in the rows API routes, web routes, and view (D-141).
+// src/lib/routes.js in the rows API routes, web routes, and view (D-141). Revision 13 changed
+// ROUTES_SYNTAX from routePath() to named() (D-141).
 const LAYERS = [
   // The Worker entry exports each Durable Object class: the read-model classes and the stores
   // (D-61, D-137).
@@ -414,7 +415,8 @@ const LAYERS = [
     },
     syntax: NO_HTML_SYNTAX,
   },
-  // A routes file gets the path of each route with routePath() of src/lib/routes.js (D-47, D-141).
+  // A routes file gives each route its name and its path with named() of src/lib/routes.js (D-47,
+  // D-141).
   {
     name: 'API routes',
     files: ['src/http/routes/api.js'],
