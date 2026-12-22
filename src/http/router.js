@@ -13,7 +13,6 @@ const TITLES = {
   400: 'Bad Request',
   404: 'Not Found',
   409: 'Conflict',
-  410: 'Gone',
   413: 'Content Too Large',
   500: 'Internal Server Error',
 };
@@ -47,8 +46,6 @@ function describeError(error) {
     case 'INVALID_ULID':
     case 'AGGREGATE_TYPE_MISMATCH':
       return { status: 404, code: 'NOT_FOUND', detail: 'The resource does not exist.' };
-    case 'AGGREGATE_FORGOTTEN':
-      return { status: 410, code: 'GONE', detail: 'The data of the resource is erased.' };
     case 'PAYLOAD_TOO_LARGE':
       return { status: 413, code: 'PAYLOAD_TOO_LARGE', detail: 'The request is too large.' };
   }

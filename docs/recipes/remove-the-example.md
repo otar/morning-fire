@@ -11,7 +11,7 @@ A project removes the example before it adds its own features. The example is th
    - `test/aggregates/`, `test/consumers/projections/`, `test/consumers/reactors/`, `test/read-models/`, `test/http/controllers/`, and `test/index.test.js`.
 3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, the other files of `src/views/`, `test/setup.js`, `test/consumers/reactors.test.js`, `test/http/router.test.js`, `test/lib/`, `test/views/`, and `test/lint-fixtures/`. `src/lib/` contains the HTML helpers in `src/lib/html.js`, the stub helpers in `src/lib/durableObjects.js`, and the URL helpers in `src/lib/routes.js` (D-121, D-128, D-139, D-141). The router uses the layout, the error page, and the partial of `src/views/` (D-140). Also keep the entry `"#/*": "./src/*"` of the field `imports` of `package.json` (D-127).
 4. If the project keeps no pair of a kind, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
-5. If the project keeps no consumer, remove the cron trigger and `scheduled()` (D-79). Step 2 removes the cron test. If the project keeps the cron trigger, add the cron test of step 10 of [Add a consumer](add-a-consumer.md) (D-86).
+5. If the project keeps no consumer, remove the cron trigger and `scheduled()` (D-79). Step 2 removes the cron test. If the project keeps the cron trigger, add the cron test of step 9 of [Add a consumer](add-a-consumer.md) (D-86).
 6. Remove the export of `UsersReadModel` from the Worker entry (D-61). Keep the two patterns of the consumer glob (D-123). A glob output with no files gives no consumer to durable-events.
 
    `src/index.js`, without pairs and without consumers:

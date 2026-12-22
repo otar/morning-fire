@@ -151,7 +151,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Export each Durable Object class by name from the Worker entry (D-61).
 - For each Durable Object class, add an entry to `exports` and to `durable_objects.bindings` of `wrangler.jsonc` (D-61).
 - Do not add the field `migrations` to `wrangler.jsonc`. The kit declares the Durable Object classes with `exports` (D-61).
-- If the project has consumers, keep the cron trigger and `scheduled()` (D-79). If the project has consumers and `src/index.js` has no `scheduled()`, do step 10 of [Add a consumer](docs/recipes/add-a-consumer.md).
+- If the project has consumers, keep the cron trigger and `scheduled()` (D-79). If the project has consumers and `src/index.js` has no `scheduled()`, do step 9 of [Add a consumer](docs/recipes/add-a-consumer.md).
 - If the project has no consumers, remove the cron trigger and `scheduled()`. Without consumers, `redeliver()` throws a `USAGE` error (D-79).
 
 #### Folders and globs
@@ -383,8 +383,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
   - For a stored aggregate, load it in a separate statement: `const user = await UserAggregateRoot.load(userUlid);`. Then write `await user.changeEmail(email).save();`
 - Do not call two methods of the aggregate in one chain. ESLint does not find this mistake (D-22, D-138).
 - In a command handler, import only one aggregate class. ESLint refuses a second import from `#/aggregates/` (D-22, D-129).
-- For `forget()`, see [Erase personal data](docs/recipes/erase-personal-data.md) (D-22).
-- If a store keeps personal data of an end user, delete this data in the command handler of the erasure. Do this before the call of `forget()` (D-73, D-137). If the store has one instance for each key, also obey [Keys of read models and stores](#keys-of-read-models-and-stores).
+- If the project erases the personal data of an end user, also delete the data of this end user in each store (D-73, D-137). If the store has one instance for each key, also obey [Keys of read models and stores](#keys-of-read-models-and-stores).
 - Return nothing from a command handler (D-29).
 - To change a second aggregate, let a reactor dispatch a second command (D-22, D-24).
 - For an outside effect, write a command handler that uses no aggregate, as `SendWelcomeEmailHandler` does (D-22, D-58).
@@ -448,7 +447,6 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - Never dispatch a background command in a consumer (D-59, D-71). The test `test/consumers/reactors.test.js` finds a reactor that imports a background command (D-88).
 - If an approved change of `LAYERS` permits a command in a projection, change `test/consumers/reactors.test.js` in the same change. Make it also read `src/consumers/projections/` (D-59, D-88).
 - If a follow-up command saves a new aggregate, obey the recipe [Add a consumer](docs/recipes/add-a-consumer.md) (D-59).
-- Give a method `forget()` to each consumer that keeps data of an aggregate type that the project erases with `forget()` (D-73). See [Erase personal data](docs/recipes/erase-personal-data.md).
 
 The durable-events README puts numbers in the file names of the consumers. The kit does not use these numbers (D-124). The reason:
 
@@ -497,17 +495,16 @@ These rules apply to read models and to stores (D-139):
 These rules apply only to a read model (D-139):
 
 - Make sure that each event of the projection and each query message contains the key. If the key is the ULID of the aggregate, use `event.meta.aggregateUlid` in the projection.
-- If the projection has a method `forget()`, there are only two correct forms. The key is only the ULID of the aggregate that the project erases, or the read model has the instance `'global'`. The reason: `forget()` of a consumer gets only the ULID and the type of the aggregate. The events are erased already (D-73).
 - A new or changed entry moves the data to new instances. Ask the person before you make this change. Tell the person to run `replay()` to fill the new instances (D-73, D-91).
-- If the old data is personal, do not add or change the entry. The old instance keeps its data, and `forget()` does not find it. Make a new read-model class with a new binding, an entry, and a new projection. After `replay()`, use the new read model in the query handlers. Then remove the old class with the state `deleted` in `exports`. The recipe part gives the steps.
+- If the old data is personal, do not add or change the entry. The old instance keeps its data, and `readModel()` does not find it. Make a new read-model class with a new binding, an entry, and a new projection. After `replay()`, use the new read model in the query handlers. Then remove the old class with the state `deleted` in `exports`. The recipe part gives the steps.
 
 These rules apply only to a store (D-137):
 
 - CAUTION: Do not add or change the entry of a store that has data in production. `replay()` cannot fill a store, because its data is not in an event. The old data stays in the old instance, and the new instances are empty.
 - Select the key of a store before the first deploy of the store to production.
 - Make sure that each command message that uses the store contains the key. In an authentication guard, get the key from the request (D-135).
-- If the store keeps personal data, use the ULID of the aggregate as the key. As an alternative, use a key that the state of the aggregate contains. Then the command handler of the erasure finds the instance.
-- In the command handler of the erasure, get such a key from the state of the aggregate, after `load()`. If the aggregate is forgotten, `load()` throws an error, and there is no state. Then do not call the store. Its data is deleted already (D-73).
+- If the store keeps personal data, use the ULID of the aggregate as the key. As an alternative, use a key that the state of the aggregate contains. Then the command handler that deletes the data finds the instance.
+- In this command handler, get such a key from the state of the aggregate, after `load()`.
 
 #### Middleware
 
@@ -615,7 +612,6 @@ Each recipe gives the steps and the code for one task (D-112). Each recipe is a 
 | Add a migration. Also: add a column for a new state. | [add-a-migration.md](docs/recipes/add-a-migration.md) |
 | Add an API route or a web route. Also: a route that makes a new aggregate. | [add-a-route.md](docs/recipes/add-a-route.md) |
 | Rename an event class, or change its fields. | [change-an-event.md](docs/recipes/change-an-event.md) |
-| Erase the personal data of an end user. | [erase-personal-data.md](docs/recipes/erase-personal-data.md) |
 | Stop lost updates with the `ETag` and `If-Match` headers. | [guard-against-lost-updates.md](docs/recipes/guard-against-lost-updates.md) |
 | Remove the example. | [remove-the-example.md](docs/recipes/remove-the-example.md) |
 
@@ -631,8 +627,7 @@ To apply all recipes of the example, use this order. Then the check script passe
 6. [Add a migration](docs/recipes/add-a-migration.md), with the example [Add a column for a new state](docs/recipes/add-a-migration.md#add-a-column-for-a-new-state)
 7. [Add a route](docs/recipes/add-a-route.md)
 8. [Change an event](docs/recipes/change-an-event.md)
-9. [Erase personal data](docs/recipes/erase-personal-data.md)
-10. [Guard against lost updates](docs/recipes/guard-against-lost-updates.md)
+9. [Guard against lost updates](docs/recipes/guard-against-lost-updates.md)
 
 The order is fixed. Each recipe needs the result of the recipes before it in the list. In this order, do not do these steps:
 
@@ -646,7 +641,7 @@ If you apply a recipe alone, do all its steps.
 
 ## Rules for both groups
 
-These rules are for coding agents and for people (D-04). `README.md` links to this section and to the three recipes that it names.
+These rules are for coding agents and for people (D-04). `README.md` links to this section and to the two recipes that it names.
 
 #### Event store instances
 
@@ -657,6 +652,13 @@ CAUTION: Before the first deploy to production, select the event store instances
 - Before the first deploy to production, select the instance of each aggregate, the `jurisdiction`, and the `locationHint`.
 - After the first deploy to production, do not change the instances, the `jurisdiction`, or the `store` of `setupDurableEvents()`.
 
+#### Personal data
+
+CAUTION: Before the project stores the first event with personal data, select its method for personal data (D-73). durable-events cannot change or erase a stored event. ([README][de-personal], [GitHub][de-personal-gh])
+
+- The durable-events README describes two possible methods: a table outside the events, or one key for each person. It recommends neither method.
+- The events of the example contain an email address. Thus this rule also applies to a project that keeps the example (D-73).
+
 #### Rollbacks
 
 CAUTION: Do not roll back past a deploy that stored new events (D-91). The old code cannot load these events. ([README][de-deploy], [GitHub][de-deploy-gh])
@@ -666,7 +668,6 @@ CAUTION: Do not roll back past a deploy that stored new events (D-91). The old c
 
 #### Recipes for both groups
 
-- To erase the personal data of an end user, use `forget()`. See [Erase personal data](docs/recipes/erase-personal-data.md) (D-73).
 - To change the fields or the name of an event class, use an upcaster and `formerNames`. See [Change an event](docs/recipes/change-an-event.md) (D-73).
 - To stop lost updates, use the `ETag` and `If-Match` headers. See [Guard against lost updates](docs/recipes/guard-against-lost-updates.md) (D-73).
 
@@ -743,7 +744,7 @@ Zeg dispatches each write as a command and each read as a query (D-20). The kit 
 
 ### durable-events
 
-durable-events keeps the events of the aggregates, and delivers new events to the consumers (D-20). The kit pins commit `62cafa893557997d0c26458bb09c5047ac109536` (D-10).
+durable-events keeps the events of the aggregates, and delivers new events to the consumers (D-20). The kit pins commit `f894881c2b5385a63cd171fca4cbe9d57f0a82a0` (D-10).
 
 #### Events
 
@@ -784,17 +785,15 @@ durable-events keeps the events of the aggregates, and delivers new events to th
 #### Retries and duplicates
 
 - If a reactor makes a new aggregate, give the new aggregate the ULID of the event (D-59). ([README][de-reactor], [GitHub][de-reactor-gh])
-- In the handler of the follow-up command, return after a `ConcurrencyError` or an error with the code `AGGREGATE_FORGOTTEN` (D-59). ([README][de-reactor], [GitHub][de-reactor-gh])
+- In the handler of the follow-up command, return after a `ConcurrencyError` (D-59). ([README][de-reactor], [GitHub][de-reactor-gh])
 - In the reactor, catch a `ConsumerError` of the new aggregate (D-59). Write `error.toJSON()` to the log (D-72). ([README][de-reactor], [GitHub][de-reactor-gh])
 - The kit has no protection against a repeated create request (D-36). The pattern of the README needs the ULID of the new aggregate from the end user. If a project needs this protection, ask the person (D-34, D-36). ([README][de-create], [GitHub][de-create-gh])
 - To stop lost updates, use the `ETag` and `If-Match` headers (D-73). ([README][de-lost], [GitHub][de-lost-gh])
 
-#### Personal data and forget()
+#### Secrets and personal data
 
-- Never put secrets in an event. Put as little personal data in events as possible. ([README][de-personal], [GitHub][de-personal-gh])
-- After `forget()`, `load()` and `save()` of the ULID throw `AGGREGATE_FORGOTTEN` (D-43). ([README][de-personal], [GitHub][de-personal-gh])
-- In `forget()` of a consumer, erase only the data of the aggregate type of the consumer. ([README][de-consumers], [GitHub][de-consumers-gh])
-- If `forget()` throws a `ConsumerError`, repair the consumer. Then call `forget()` again. ([README][de-personal], [GitHub][de-personal-gh])
+- Never put secrets in an event, for example passwords, password hashes, or tokens. ([README][de-personal], [GitHub][de-personal-gh])
+- The library cannot change or erase a stored event. This includes its payload and its metadata. Obey the rule of [Personal data](#personal-data) (D-73). ([README][de-personal], [GitHub][de-personal-gh])
 
 #### Event store instances and errors
 
@@ -879,43 +878,43 @@ During a deploy, the old code and the new code run at the same time. These rules
 [zeg-why]: node_modules/@otar/zeg/README.md#why-zeg
 [zeg-fake-handler-gh]: https://github.com/otar/zeg/blob/f9a61454e9d61e33f7edf32a3961ef0e92c178af/docs/syntax.md#73-test-with-a-fake-handler
 [de-events]: node_modules/durable-events/README.md#events
-[de-events-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#events
+[de-events-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#events
 [de-change]: node_modules/durable-events/README.md#change-an-event
-[de-change-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#change-an-event
+[de-change-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#change-an-event
 [de-deploy]: node_modules/durable-events/README.md#run-and-deploy
-[de-deploy-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#run-and-deploy
+[de-deploy-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#run-and-deploy
 [de-aggregates]: node_modules/durable-events/README.md#aggregates
-[de-aggregates-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#aggregates
+[de-aggregates-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#aggregates
 [de-limits]: node_modules/durable-events/README.md#limits
-[de-limits-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#limits
+[de-limits-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#limits
 [de-consumers]: node_modules/durable-events/README.md#consumers
-[de-consumers-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#consumers
+[de-consumers-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#consumers
 [de-delivery]: node_modules/durable-events/README.md#delivery
-[de-delivery-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#delivery
+[de-delivery-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#delivery
 [de-after-error]: node_modules/durable-events/README.md#after-a-consumer-error
-[de-after-error-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#after-a-consumer-error
+[de-after-error-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#after-a-consumer-error
 [de-redeliver]: node_modules/durable-events/README.md#redeliver
-[de-redeliver-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#redeliver
+[de-redeliver-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#redeliver
 [de-reactor]: node_modules/durable-events/README.md#a-reactor-that-makes-a-new-aggregate
-[de-reactor-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#a-reactor-that-makes-a-new-aggregate
+[de-reactor-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#a-reactor-that-makes-a-new-aggregate
 [de-create]: node_modules/durable-events/README.md#a-create-request-that-comes-again
-[de-create-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#a-create-request-that-comes-again
+[de-create-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#a-create-request-that-comes-again
 [de-lost]: node_modules/durable-events/README.md#lost-updates
-[de-lost-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#lost-updates
+[de-lost-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#lost-updates
 [de-personal]: node_modules/durable-events/README.md#secrets-and-personal-data
-[de-personal-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#secrets-and-personal-data
+[de-personal-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#secrets-and-personal-data
 [de-instances]: node_modules/durable-events/README.md#event-store-instances
-[de-instances-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#event-store-instances
+[de-instances-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#event-store-instances
 [de-errors]: node_modules/durable-events/README.md#errors
-[de-errors-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#errors
+[de-errors-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#errors
 [de-replay]: node_modules/durable-events/README.md#replay
-[de-replay-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#replay
+[de-replay-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#replay
 [de-replay-live]: node_modules/durable-events/README.md#replay-and-live-deliveries
-[de-replay-live-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#replay-and-live-deliveries
+[de-replay-live-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#replay-and-live-deliveries
 [de-test-aggregates]: node_modules/durable-events/README.md#testing-your-aggregates
-[de-test-aggregates-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#testing-your-aggregates
+[de-test-aggregates-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#testing-your-aggregates
 [de-test-consumers]: node_modules/durable-events/README.md#testing-your-consumers
-[de-test-consumers-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#testing-your-consumers
+[de-test-consumers-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#testing-your-consumers
 [dm-rules]: node_modules/durable-migrations/README.md#rules
 [dm-rules-gh]: https://github.com/otar/durable-migrations/blob/46b6820d127bb3f5f4c358eb9e130e0861d29b81/README.md#rules
 [dm-compatible-gh]: https://github.com/otar/durable-migrations/blob/46b6820d127bb3f5f4c358eb9e130e0861d29b81/docs/writing-migrations.md#keep-the-schema-compatible-with-old-code

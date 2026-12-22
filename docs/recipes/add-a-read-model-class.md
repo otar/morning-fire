@@ -96,7 +96,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    ```
 
 5. Run `npm run fix`. It runs `wrangler types`. Then `env.WORKSPACES_READ_MODEL` has the type of the class (D-81).
-6. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](add-a-consumer.md) (D-79).
+6. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). If `src/index.js` has no `scheduled()`, also do step 9 of [Add a consumer](add-a-consumer.md) (D-79).
 
    `src/consumers/projections/WorkspacesProjection.js`:
 
@@ -125,61 +125,60 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
 
 7. If the projection gets more than one event class, write one case for each event class. `UsersProjection` is the example.
 8. If the value of a field can change, do not make this field the primary key. Make the ULID of the aggregate the primary key of the row. Add an index on the field. The event has only the new value.
-9. If the projection keeps data of an aggregate type that the project erases with `forget()`, add the method `forget()`. Add an RPC method that deletes the data. See [Erase personal data](erase-personal-data.md) (D-73).
-10. Add the test of the read-model class. Use a new instance for each test. Give each RPC method a test (D-86). A test cannot import the migrations of the constructor. Thus add the constant `migrationNames` with the name of each migration, in order. Compare the names in `_migrations` with this constant (D-86).
+9. Add the test of the read-model class. Use a new instance for each test. Give each RPC method a test (D-86). A test cannot import the migrations of the constructor. Thus add the constant `migrationNames` with the name of each migration, in order. Compare the names in `_migrations` with this constant (D-86).
 
-    `test/read-models/WorkspacesReadModel.test.js`:
+   `test/read-models/WorkspacesReadModel.test.js`:
 
-    ```js
-    import { runInDurableObject } from 'cloudflare:test';
-    import { env } from 'cloudflare:workers';
-    import { ulid } from 'durable-events';
-    import { describe, expect, it } from 'vitest';
+   ```js
+   import { runInDurableObject } from 'cloudflare:test';
+   import { env } from 'cloudflare:workers';
+   import { ulid } from 'durable-events';
+   import { describe, expect, it } from 'vitest';
 
-    // Each test uses a new instance. Thus each test starts with an empty database (D-86).
-    const newReadModel = () => env.WORKSPACES_READ_MODEL.getByName(ulid());
+   // Each test uses a new instance. Thus each test starts with an empty database (D-86).
+   const newReadModel = () => env.WORKSPACES_READ_MODEL.getByName(ulid());
 
-    // The names of all migrations in the constructor of WorkspacesReadModel, in their order. A test
-    // cannot import the migrations of the constructor. When you add a migration, add its name at the
-    // end.
-    const migrationNames = ['create_workspaces'];
+   // The names of all migrations in the constructor of WorkspacesReadModel, in their order. A test
+   // cannot import the migrations of the constructor. When you add a migration, add its name at the
+   // end.
+   const migrationNames = ['create_workspaces'];
 
-    describe('WorkspacesReadModel', () => {
-      it('runs all migrations in a new instance', async () => {
-        const stub = newReadModel();
+   describe('WorkspacesReadModel', () => {
+     it('runs all migrations in a new instance', async () => {
+       const stub = newReadModel();
 
-        const { tables, names } = await runInDurableObject(stub, (instance, state) => ({
-          tables: state.storage.sql
-            .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'")
-            .toArray(),
-          names: state.storage.sql.exec('SELECT name FROM _migrations ORDER BY version').toArray(),
-        }));
+       const { tables, names } = await runInDurableObject(stub, (instance, state) => ({
+         tables: state.storage.sql
+           .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'")
+           .toArray(),
+         names: state.storage.sql.exec('SELECT name FROM _migrations ORDER BY version').toArray(),
+       }));
 
-        expect(tables).toEqual([{ name: 'workspaces' }]);
-        expect(names.map((row) => row.name)).toEqual(migrationNames);
-      });
+       expect(tables).toEqual([{ name: 'workspaces' }]);
+       expect(names.map((row) => row.name)).toEqual(migrationNames);
+     });
 
-      it('returns null for a user without a workspace', async () => {
-        expect(await newReadModel().getWorkspaceOfOwner(ulid())).toBeNull();
-      });
+     it('returns null for a user without a workspace', async () => {
+       expect(await newReadModel().getWorkspaceOfOwner(ulid())).toBeNull();
+     });
 
-      it('returns the workspace of a user', async () => {
-        const stub = newReadModel();
-        const workspaceUlid = ulid();
-        const ownerUlid = ulid();
+     it('returns the workspace of a user', async () => {
+       const stub = newReadModel();
+       const workspaceUlid = ulid();
+       const ownerUlid = ulid();
 
-        await stub.putWorkspace({ ulid: workspaceUlid, ownerUlid, version: 1 });
-        await stub.putWorkspace({ ulid: workspaceUlid, ownerUlid, version: 1 });
+       await stub.putWorkspace({ ulid: workspaceUlid, ownerUlid, version: 1 });
+       await stub.putWorkspace({ ulid: workspaceUlid, ownerUlid, version: 1 });
 
-        expect(await stub.getWorkspaceOfOwner(ownerUlid)).toEqual({
-          ulid: workspaceUlid,
-          ownerUlid,
-        });
-      });
-    });
-    ```
+       expect(await stub.getWorkspaceOfOwner(ownerUlid)).toEqual({
+         ulid: workspaceUlid,
+         ownerUlid,
+       });
+     });
+   });
+   ```
 
-11. Add the test of the projection. Give the same event two times (D-86). The projection writes to the instance `'global'`. Thus use new ULIDs as keys in the test (D-89). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
+10. Add the test of the projection. Give the same event two times (D-86). The projection writes to the instance `'global'`. Thus use new ULIDs as keys in the test (D-89). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
 
     `test/consumers/projections/WorkspacesProjection.test.js`:
 
@@ -208,8 +207,8 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     });
     ```
 
-12. If the new read model needs the old events, tell the person to run `replay()` for the projection (D-73, D-91). `README.md` shows the admin calls.
-13. Add the class and its binding to the list of Durable Object classes in the section Architecture of `README.md` (D-110). If the section Staging environment of `README.md` shows the bindings, also add the binding there.
+11. If the new read model needs the old events, tell the person to run `replay()` for the projection (D-73, D-91). `README.md` shows the admin calls.
+12. Add the class and its binding to the list of Durable Object classes in the section Architecture of `README.md` (D-110). If the section Staging environment of `README.md` shows the bindings, also add the binding there.
 
     `README.md`, section Architecture, at the end of the list of Durable Object classes:
 
@@ -223,8 +222,8 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     { "name": "WORKSPACES_READ_MODEL", "class_name": "WorkspacesReadModel" },
     ```
 
-14. Run `npm run fix` (D-82).
-15. Run `npm run check`.
+13. Run `npm run fix` (D-82).
+14. Run `npm run check`.
 
 ## Give a read model a key
 
@@ -238,7 +237,6 @@ Before you start, read [Keys of read models and stores](../../AGENTS.md#keys-of-
    - Select a key with a value that never changes.
    - Make sure that each event of the projection contains the key. If the key is the ULID of the aggregate, use `event.meta.aggregateUlid`.
    - Make sure that each query message contains the key. A query reads only one instance.
-   - If the projection has a method `forget()`, the key must be only the ULID of the aggregate that the project erases.
 4. Add the entry to the array `ENTRIES`. The table `NAMES` is a `Map` of this array. The function of the entry gets the key, and it returns the name of the instance. If two bindings have the same class, add an entry for each binding.
 
    `src/lib/durableObjects.js`, after the first comment:
@@ -354,12 +352,11 @@ Before you start, read [Keys of read models and stores](../../AGENTS.md#keys-of-
 
 ### Old personal data
 
-The old instance keeps its data after a new or changed entry. `forget()` of the projection does not find this data (D-139). If the data is personal, make three changes. Tell the person to deploy each change before the next change (D-91).
+The old instance keeps its data after a new or changed entry. `readModel()` does not find this data (D-139). If the data is personal, make three changes. Tell the person to deploy each change before the next change (D-91).
 
 1. In the first change, do these steps:
    1. Add a new read-model class with a new name, a new binding, and a new projection. Do the steps of [Add a read-model class](#add-a-read-model-class).
    2. For the new class, do steps 3 to 10 of [Give a read model a key](#give-a-read-model-a-key), without the query handlers.
-   3. If the old projection has a method `forget()`, add this method to the new projection.
 2. Tell the person to deploy the first change, and to run `replay()` for the new projection (D-73).
 3. In the second change, use the new read model in the query handlers.
 4. In the third change, remove the old projection, the old class, its tests, its export in `src/index.js`, and its binding in `wrangler.jsonc`.
