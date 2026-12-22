@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import UsersProjection from '#/consumers/projections/UsersProjection.js';
 import UserEmailChanged from '#/events/UserEmailChanged.js';
 import UserRegistered from '#/events/UserRegistered.js';
+import { readModel } from '#/lib/durableObjects.js';
 
 describe('UsersProjection', () => {
   it('keeps the newer email address if an older event comes again', async () => {
@@ -20,7 +21,7 @@ describe('UsersProjection', () => {
       testEvent(new UserRegistered({ email: 'a@example.com' }), { aggregateUlid, version: 1 }),
     );
 
-    const user = await env.USERS_READ_MODEL.getByName('global').getUser(aggregateUlid);
+    const user = await readModel(env.USERS_READ_MODEL).getUser(aggregateUlid);
     expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com' });
   });
 });

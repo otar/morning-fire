@@ -21,7 +21,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    }
    ```
 
-2. In the handler, first make sure that the aggregate exists. `forget()` of an unknown ULID also marks this ULID as forgotten.
+2. In the handler, first make sure that the aggregate exists. `forget()` of an unknown ULID also marks this ULID as forgotten. If a store keeps personal data of the end user, delete this data before the call of `forget()` (D-137).
 3. For a forgotten aggregate, call `forget()` again. Then `forget()` of each consumer runs again, for example after a `ConsumerError`.
 
    `src/commands/ForgetUserHandler.js`:
@@ -53,7 +53,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    ```
 
 4. In each consumer that keeps data of the aggregate, add the method `forget(aggregateUlid, aggregateType)` (D-73).
-5. In `forget()`, erase only the data of the aggregate type of the consumer. Two aggregates of different types can have the same ULID.
+5. In `forget()`, erase only the data of the aggregate type of the consumer. Two aggregates of different types can have the same ULID. Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
 
    `src/consumers/projections/UsersProjection.js`, after the method `handle()`:
 
@@ -68,7 +68,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
      if (aggregateType !== 'UserAggregateRoot') {
        return;
      }
-     await env.USERS_READ_MODEL.getByName('global').deleteUser(aggregateUlid);
+     await readModel(env.USERS_READ_MODEL).deleteUser(aggregateUlid);
    }
    ```
 
@@ -148,7 +148,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
     The workspace of the user stays, with the ULID of the user (D-73).
     ```
 
-11. Add the tests of the route, of the consumer, and of the RPC method (D-86). After the erasure, the read model has no row of the user. Thus `GET /api/users/:ulid` gets status 404. A change of the user gets status 410, because `load()` throws an error with the code `AGGREGATE_FORGOTTEN` (D-43). The function `register()` is in step 7 of [Add a route](add-a-route.md).
+11. Add the tests of the route, of the consumer, and of the RPC method (D-86). In the test of the consumer, get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). After the erasure, the read model has no row of the user. Thus `GET /api/users/:ulid` gets status 404. A change of the user gets status 410, because `load()` throws an error with the code `AGGREGATE_FORGOTTEN` (D-43). The function `register()` is in step 7 of [Add a route](add-a-route.md).
 
     `test/http/controllers/api/users.test.js`, before the test "lists the users in pages":
 
@@ -189,9 +189,8 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
       await projection.forget(userUlid, 'UserAggregateRoot');
       await projection.forget(otherUlid, 'OtherAggregateRoot');
 
-      const readModel = env.USERS_READ_MODEL.getByName('global');
-      expect(await readModel.getUser(userUlid)).toBeNull();
-      expect(await readModel.getUser(otherUlid)).toEqual({
+      expect(await readModel(env.USERS_READ_MODEL).getUser(userUlid)).toBeNull();
+      expect(await readModel(env.USERS_READ_MODEL).getUser(otherUlid)).toEqual({
         ulid: otherUlid,
         email: 'a@example.com',
         name: null,

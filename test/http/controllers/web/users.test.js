@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
+import { readModel } from '#/lib/durableObjects.js';
 
 // Sends a request to the Worker, as a browser does (D-86).
 function web(path) {
@@ -37,7 +38,7 @@ describe('the user web routes', () => {
   it('escapes an email address that contains HTML', async () => {
     const userUlid = ulid();
     const email = `"><img src=x onerror=alert(1)>&'`;
-    await env.USERS_READ_MODEL.getByName('global').addUser({ ulid: userUlid, email, version: 1 });
+    await readModel(env.USERS_READ_MODEL).addUser({ ulid: userUlid, email, version: 1 });
 
     const response = await web(`/users/${userUlid}`);
 
