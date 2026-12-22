@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in twenty-nine rounds of questions from 2026-12-05 to 2026-12-22. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`.
+The owner made the decisions in thirty rounds of questions from 2026-12-05 to 2026-12-22. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`. Round 30 selected the update of durable-events without `forget()`, and answered its open points.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -26,7 +26,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **Message, kind, command, query, dispatch, handler, pair, key, middleware function, background command, glob output:** the terms of Zeg (Zeg `docs/decisions.md`, section Terms).
 - **Glob folder:** a folder that `import.meta.glob` reads: `src/commands/`, `src/queries/`, `src/events/`, `src/consumers/projections/`, or `src/consumers/reactors/` (D-123).
 - **Aggregate, event, consumer, event store, delivery:** the terms of durable-events.
-- **Aggregate type:** the class of an aggregate, for example `UserAggregateRoot` (D-47, D-73).
+- **Aggregate type:** the class of an aggregate, for example `UserAggregateRoot` (D-47).
 - **Upcaster:** a function in `static upcasters` of an event class. It changes the fields of a stored event by one version. durable-events runs the upcasters each time it reads a stored event (D-73).
 - **Projection:** a consumer that writes a read model. Its file is in `src/consumers/projections/` (D-124).
 - **Reactor:** a consumer that dispatches a follow-up command. Its file is in `src/consumers/reactors/` (D-124).
@@ -91,7 +91,7 @@ To change a decision, change this file first. Then change the documents and the 
   | Package | Dependency |
   | --- | --- |
   | `@otar/zeg` | `github:otar/zeg#f9a61454e9d61e33f7edf32a3961ef0e92c178af` |
-  | `durable-events` | `github:otar/durable-events#62cafa893557997d0c26458bb09c5047ac109536` |
+  | `durable-events` | `github:otar/durable-events#f894881c2b5385a63cd171fca4cbe9d57f0a82a0` |
   | `durable-migrations` | `github:otar/durable-migrations#46b6820d127bb3f5f4c358eb9e130e0861d29b81` |
 
 - **D-11** The owner makes the repository `otar/durable-events` public before the kit release. This task is done: the repository is public. **(detail)** On 2026-12-06, the CI workflow (D-90) of the pull request got the repository without GitHub credentials. Thus `npm install` and `npm ci` need no credentials.
@@ -142,7 +142,7 @@ To change a decision, change this file first. Then change the documents and the 
   | durable-migrations | Runs the migrations of each read-model class (D-63). |
 
 - **D-21** A controller makes a message and calls `command()` or `query()`. A controller does not load an aggregate, and it does not read a read model.
-- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). The handler of `forget()` is a second exception. It loads the aggregate to make sure that the aggregate exists. Then it calls `forget()` of the aggregate class, not `save()` (D-73). A command handler that changes only a store is a third exception. It uses no aggregate (D-137).
+- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). A command handler that changes only a store is a second exception. It uses no aggregate (D-137).
 
   **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). The handler calls the method of the aggregate and `save()` in one chain (D-138).
 
@@ -234,19 +234,18 @@ To change a decision, change this file first. Then change the documents and the 
   | `NOT_FOUND`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`             |
   | `DOMAIN_RULE`                                          | 409    | `DOMAIN_RULE`           |
   | `ConcurrencyError`                                     | 409    | `CONCURRENCY`           |
-  | `AGGREGATE_FORGOTTEN`                                  | 410    | `GONE`                  |
   | `PAYLOAD_TOO_LARGE`                                    | 413    | `PAYLOAD_TOO_LARGE`     |
   | Each other error, also `ZegError`                      | 500    | `INTERNAL`              |
 
-  The API router and the web router use the same table. In the first column, each name in capital letters is an error code: the value of the property `code` of the error. `NOT_FOUND` and `DOMAIN_RULE` are the error codes of the kit, on a plain Error (D-41). `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events. The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND`. The response for a `ConsumerError` is not a problem response. The API router returns the body `{ ulid }` (D-44).
+  The API router and the web router use the same table. In the first column, each name in capital letters is an error code: the value of the property `code` of the error. `NOT_FOUND` and `DOMAIN_RULE` are the error codes of the kit, on a plain Error (D-41). `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events. The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND`. The response for a `ConsumerError` is not a problem response. The API router returns the body `{ ulid }` (D-44).
 
   `describeError()` gives the status, the `code`, and the `detail` of each error of the table, except a `ConsumerError`. `toProblem()` makes the problem response from these values, and `toErrorPage()` makes the error page. For the two error codes of the kit, `detail` is the text of the error (D-41). For each other error, `detail` is a fixed text. Thus for status 500, `detail` does not contain the text of the error. For status 500, `describeError()` writes the fields `name`, `message`, `code`, `stack`, and `cause` of the error to the log (D-72).
 
 - **D-44** A controller calls `command()` and catches no error. After a `ConsumerError`, the function in the option `catch` of the router returns a response with status 202. It also writes `error.toJSON()` to the log (D-72). `toProblem()` returns JSON with the body `{ ulid: error.aggregateUlid }`. `toErrorPage()` returns an HTML page with status 202 (D-42).
 
-  **(detail)** After a `ConsumerError` from `save()`, the event store contains the events. Thus the response is not a problem response, and nothing runs the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17). A `ConsumerError` has the property `aggregateUlid`, also when `forget()` throws it (fact 32). These rules and limits apply:
+  **(detail)** After a `ConsumerError` from `save()`, the event store contains the events. Thus the response is not a problem response, and nothing runs the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17). A `ConsumerError` has the property `aggregateUlid` (fact 32). These rules and limits apply:
   - The body of the 202 response of an API route is always `{ ulid }`. If the 201 body of a create route of a project has more fields, the 202 body does not have these fields.
-  - Status 202 has two meanings. After `save()`, the event store contains the events, and the end user must not send the request again (D-36). After `forget()`, the end user must send the request again, because nothing repeats `forget()` (D-73). The router cannot show the difference. Thus the documents give the rule for each route.
+  - After a response with status 202, the end user must not send the request again (D-36).
   - The router gives status 202 to each `ConsumerError`, from each source. `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (fact 32). If a controller of a project calls one of them, the controller catches the `ConsumerError` and returns its own response. `README.md` gives this rule for an admin call in a controller. The router gets no second branch for this case.
   - A controller of a route for end users does not catch a `ConsumerError`.
   - The kit has no web route for a write. Thus only a test of `toErrorPage()` uses the page with status 202 (D-86).
@@ -424,7 +423,6 @@ To change a decision, change this file first. Then change the documents and the 
   - Each of these methods has the JSDoc `@returns {this}`. If a method returns nothing, `tsc` refuses the call of `save()` on its result (D-80). The ESLint rule `consistent-return` refuses a method that returns a value in one path and nothing in another path (D-83). Thus no new layer rule is necessary.
   - A chain contains one method of the aggregate and then `save()`, because a command handler calls one method (D-22). ESLint does not find a chain with two methods.
   - An aggregate test makes sure that each method returns the aggregate, for example `expect(user.register(email)).toBe(user)` (D-86).
-  - The handler of `forget()` does not change (D-73).
 
 ## Consumers
 
@@ -451,7 +449,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-66** **(detail)** Each RPC method of a read-model class has a JSDoc `@param` and `@returns`. Thus the callers get the types (D-80). A JSDoc `@type` cast gives the type of the rows of `sql.exec()`.
 - **D-137** A store is a SQLite Durable Object class in `src/stores/`. It keeps data that must not be in an event, for example password hashes. The kit has no store.
 
-  A store can keep personal data of an end user, for example the email address and the password hash. `forget()` does not erase this data. Thus the command handler of the erasure first deletes the data of the end user from the store. Then it calls `forget()` (D-22, D-73).
+  A store can keep personal data of an end user, for example the email address and the password hash. If a project erases the personal data of an end user, it also deletes the data of this end user in each store (D-73).
 
   **(detail)** These rules apply:
   - The event store cannot do the work of a store, for four reasons:
@@ -527,7 +525,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   **(detail)** `public/` contains one `index.html`. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40). A file in `public/` comes before the Worker. Thus a static asset does not get the two headers of `htmlPage()`. The kit has no file `public/_headers` (D-128).
 
-- **D-79** After the recipe "remove the example", step 10 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
+- **D-79** After the recipe "remove the example", step 9 of the recipe "add a consumer" adds the cron trigger and `scheduled()` again. It also adds a cron test. This cron test only calls `scheduled()` and expects no stopped deliveries. **(detail)** A cron trigger calls `scheduled()` every 5 minutes (`*/5 * * * *`). `scheduled()` calls `redeliver({ limit: 50 })`, writes each error to the log, and writes a warning if `stats().stoppedDeliveries` is more than 0. These values come from the cron example of the durable-events README, section Redeliver. The default `limit` of `redeliver()` is 100. `redeliver()` throws a `USAGE` error if there are no consumers (fact 23). Thus a project that removes all consumers also removes the cron trigger and `scheduled()` (D-112).
 
 ## Types, lint, and format
 
@@ -638,7 +636,7 @@ To change a decision, change this file first. Then change the documents and the 
   The tests also obey these rules:
   - An aggregate test compares the code of an error, for example `toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))` (D-41).
   - The tests of `toProblem()` and of `toErrorPage()` use a plain Error with an error code of the kit, for example `NOT_FOUND`. They compare the status and the text of the error in the response (D-41, D-43).
-  - The router tests of a `ConsumerError` make the error without an event: `new ConsumerError({ consumer: 'FakeProjection', aggregateUlid, cause: 'x' })`. Thus `test/http/router.test.js` does not use the example.
+  - The router tests of a `ConsumerError` make the error with a fake event. This event is a plain object with `meta`, because `testEvent()` accepts only a class of `src/events/`. Thus `test/http/router.test.js` does not use the example.
   - The test of status 500 makes sure that the log line contains the stack of the error and of its `cause` (D-72).
   - If a route has a path ULID and a body, the requests of its 404 test send a body that is valid. One route test sends a body that is not valid and a path value that is not a ULID. The response gets status 400 (D-35).
   - The route test of a `POST` body that is not JSON compares the status and the code `VALIDATION`. It also compares the `path` and the `code` of the issue. It does not compare the message of the issue (D-37). A second route test sends a body that is not JSON to the `PUT` route. The reason: the controller of each route with a body has its own `.catch(() => null)` (D-37).
@@ -691,13 +689,13 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Documentation
 
-- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for `forget()`, for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
+- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
 
   The steps for the row of the admin controllers are the exception. After the person approves the row, an agent does these steps (D-129). They are in the section "Admin calls" of `README.md`. These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
 
   A run of an admin call against a deployed Worker, for example in production or in staging, stays a task for people (D-04). In `vite dev` and in the tests, an agent can run an admin call.
 
-  A consumer gets a method `forget()` only if it keeps data of an aggregate type that the project erases with `forget()`. Thus, after the erasure of a user, `WorkspacesProjection` of the recipes keeps the workspace row with the ULID of the user.
+  The kit has no recipe that erases personal data, because durable-events cannot change or erase a stored event. A project selects its method for personal data before it stores the first event with personal data. The durable-events README, section "Secrets and personal data", describes two possible methods, and it recommends neither. The events of the example contain an email address. Thus this rule also applies to a project that keeps the example.
 
   **(detail)** An example of a run in the tests is the cron test: `scheduled()` calls `redeliver()` and `stats()` (D-86).
 
@@ -722,7 +720,6 @@ To change a decision, change this file first. Then change the documents and the 
   - `add-a-migration.md`: add a migration
   - `add-a-route.md`: add a route
   - `change-an-event.md`: change an event, with an upcaster and `formerNames` (D-73)
-  - `erase-personal-data.md`: erase personal data with `forget()` (D-73)
   - `guard-against-lost-updates.md`: guard against lost updates with `ETag` and `If-Match` (D-73)
   - `remove-the-example.md`: remove the example. If the project removes all consumers, this recipe also removes the cron trigger and `scheduled()` (D-79). It keeps one pair of each kind, or it removes the option of that kind from `Zeg()` (D-122).
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
@@ -800,8 +797,8 @@ The facts come from the examination of the libraries, from the spike, from the r
 3. Zeg needs `import.meta.glob(..., { eager: true })` without the `import` option (`otar/zeg` `src/zeg.js` lines 184-189, D-07 of Zeg). durable-events needs `{ eager: true, import: 'default' }` (durable-events `README.md`, section Quick start).
 4. Each file in a Zeg glob output must be part of a pair (D-10 of Zeg). A glob output with no files stops the Worker (`src/zeg.js` lines 173-176, D-09 of Zeg).
 5. Zeg rejects a plain object as a message (D-27 of Zeg). A middleware function cannot give a changed message to the handler, because `next()` has no arguments (D-83 of Zeg).
-6. `EventStore` has no constructor. It creates the tables `events`, `deliveries`, and `forgotten` with `CREATE TABLE IF NOT EXISTS` at the first write (durable-events `src/event-store.js` lines 3-39). In the spike, a subclass with a migration that created a table named `events` broke `save()`. A subclass method named `load`, `append`, or `stats` replaces a library RPC method.
-7. The design log of durable-events plans a future table for its schema version, without a name (durable-events `docs/syntax-plan.md` line 853). durable-migrations keeps its history in the table `_migrations`. Thus a future library table can have the same name.
+6. `EventStore` has no constructor. It creates the tables `events` and `deliveries` with `CREATE TABLE IF NOT EXISTS` at the first write (durable-events `src/event-store.js` lines 3-31). In the spike, a subclass with a migration that created a table named `events` broke `save()`. A subclass method named `load`, `append`, or `stats` replaces a library RPC method.
+7. The design log of durable-events plans a future table for its schema version, without a name (durable-events `docs/syntax-plan.md` line 857). durable-migrations keeps its history in the table `_migrations`. Thus a future library table can have the same name.
 8. A build with minify and without `keepNames` does not start (spike). Without `keepNames`, Rolldown can also rename a class if two modules use the same class name. The durable-events docs call this a known bundler behavior, but no test covered it (durable-events `docs/syntax-plan.md` section 7.4).
 9. `zod` and `zod/mini` run in workerd with no eval warning. zod reads `navigator.userAgent`. If the value contains `Cloudflare`, zod does not use `new Function` (`zod/v4/core/util.js` line 224). A `zod/mini` error is not `instanceof ZodError` (spike).
 10. After minify and gzip with Rolldown, `zod` is 24 KB and `zod/mini` is 5 KB.
@@ -842,7 +839,7 @@ The facts come from the examination of the libraries, from the spike, from the r
 29. A glob with an alias operates in Vite 8.4.1, for example `import.meta.glob('#/events/*.js')`. But its keys have the form `/src/events/X.js`, not `./events/X.js`. The hand-written glob outputs of the tests use relative keys (D-89).
 30. The ESLint rule `no-restricted-imports` examines an `import` declaration and an `export ... from` declaration. It does not examine a dynamic `import()`, a JSDoc type, or a glob pattern.
 31. `z.ulid()` of zod 4.6.7 also accepts small letters. `isUlid()` of durable-events accepts only capital letters. `z.ulid().uppercase()` and `isUlid()` gave the same result for 31 test values. A ULID with small letters gets the issue `Invalid uppercase`. The value `not-a-ulid` gets two issues: `Invalid ULID` and `Invalid uppercase`. Each of these issues has the code `invalid_format`. For the body `null`, `z.object()` gives the issue `{ path: [], code: 'invalid_type', message: 'Invalid input: expected object, received null' }`.
-32. A `ConsumerError` has the property `aggregateUlid`, also when `forget()` throws it (durable-events `src/errors.js` and `src/aggregate-root.js`). `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (durable-events `src/delivery.js`). The function `redeliver()` does not throw it. It puts each error into the list `errors` of its result.
+32. A `ConsumerError` always has an event. Its property `aggregateUlid` comes from this event (durable-events `src/errors.js`). `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (durable-events `src/delivery.js`). The function `redeliver()` does not throw it. It puts each error into the list `errors` of its result.
 33. `JSON.stringify()` of an Error gives `{}`. With the list `['name', 'message', 'code', 'stack', 'cause']` as the second argument, the result contains these fields of the error and of each `cause`, with no depth limit. The expression `JSON.parse(JSON.stringify(error ?? null, [...]))` throws for a circular `cause`, for a thrown Symbol, and for a thrown function. It also throws for a BigInt as the thrown value, and for a BigInt in one of the five fields at each depth of `cause`. It also throws if a method `toJSON()` of the thrown value or of a `cause` throws. It also throws if the method `toJSON()` of the thrown value returns `undefined`. A thrown string gives the string. A thrown plain object without these five fields gives `{}`. For a `ConsumerError`, `JSON.stringify()` uses the method `toJSON()` of the error. Thus the result does not contain the stack of the `ConsumerError`. The list also removes the other fields of `toJSON()`, for example `consumer` and `aggregateUlid`.
 34. Prettier 3.10.2 formats a template literal with the tag name `html` as HTML. Thus the white space of a page changes with the format.
 35. Node.js 22.23.5 refuses the import `#/lib/html.js` with the error `ERR_INVALID_MODULE_SPECIFIER`. With the old entry `"#lib/*": "./src/lib/*"`, the same Node.js version accepts the import `#lib/html.js`. Node.js accepts an import that starts with `#/` from versions 24.14.0 and 25.4.0 (the history of the section "Subpath imports" of the Node.js documentation, and https://github.com/nodejs/node/pull/60864). On Node.js 22.23.5, Vite 8.4.1, Vitest 5.1.2, and `tsc` 7.0.2 accept the entry `"#/*": "./src/*"`, and the check script passes. No file that Node.js runs imports an alias.
@@ -1043,3 +1040,9 @@ The facts come from the examination of the libraries, from the spike, from the r
 - Revision 14, 2026-12-22: the answers of round 29. The changes:
   - `README.md` has the new section "Why Morning Fire?". This section is an exception to the rule about Simplified Technical English (D-117).
   - D-117 changed.
+- Revision 15, 2026-12-22: the answers of round 30. The changes:
+  - The kit uses commit `f894881c2b5385a63cd171fca4cbe9d57f0a82a0` of durable-events (D-10). This commit removes `forget()`, the consumer method `forget()`, and the error code `AGGREGATE_FORGOTTEN`. The version in its `package.json` is still 0.5.0.
+  - The recipe `erase-personal-data.md` and the rules for `forget()` are removed. A project selects its method for personal data before it stores the first event with personal data (D-73, D-112, D-137).
+  - No error gets status 410 with the `code` `GONE` (D-43). Status 202 has only one meaning (D-44).
+  - A `ConsumerError` always has an event. Thus the router tests make the error with a fake event (D-86, fact 32).
+  - D-10, D-22, D-43, D-44, D-73, D-79, D-86, D-112, D-137, and D-138 changed. The term "Aggregate type" and facts 6, 7, and 32 changed also.

@@ -35,9 +35,9 @@ import OtherAggregateRoot from '#/aggregates/OtherAggregateRoot.js';
 export default class SelfTestHandler {
   /** @param {{ userUlid: string, email: string }} message */
   async handle({ userUlid, email }) {
-    // The forget handler of the recipe uses catch() with a function (D-22, D-73). This form is correct.
+    // A command handler can use catch() with a function (D-22). This form is correct.
     const user = await UserAggregateRoot.load(userUlid).catch((error) => {
-      if (error.code === 'AGGREGATE_FORGOTTEN') {
+      if (error.code === 'AGGREGATE_TYPE_MISMATCH') {
         return null;
       }
       throw error;

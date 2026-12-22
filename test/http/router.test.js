@@ -5,6 +5,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import { toErrorPage, toProblem } from '#/http/router.js';
 
+// Makes a ConsumerError with a fake event. The event is a plain object, because testEvent() accepts
+// only a class of src/events/. Thus this test file does not use the example (D-86).
+/** @param {string} aggregateUlid */
+function consumerErrorOf(aggregateUlid) {
+  return new ConsumerError({
+    consumer: 'FakeProjection',
+    event: {
+      meta: {
+        eventUlid: ulid(),
+        type: 'FakeEvent',
+        aggregateType: 'FakeAggregateRoot',
+        aggregateUlid,
+        store: 'global',
+        version: 1,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        custom: {},
+      },
+    },
+    cause: 'x',
+  });
+}
+
 describe('the router', () => {
   // Router has no default 404. The function in the option finally of the API router gives this
   // problem response (D-40).
@@ -52,12 +74,11 @@ describe('toProblem', () => {
   });
 
   // After a ConsumerError, the event store contains the events. Thus the response is not a problem
-  // response (D-44). The log line contains error.toJSON(), which has no payloads (D-72). The fake
-  // error has no event. Thus this test file does not use the example (D-86).
+  // response (D-44). The log line contains error.toJSON(), which has no payloads (D-72).
   it('returns status 202 with the ULID of the aggregate for a ConsumerError', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const aggregateUlid = ulid();
-    const error = new ConsumerError({ consumer: 'FakeProjection', aggregateUlid, cause: 'x' });
+    const error = consumerErrorOf(aggregateUlid);
 
     const response = toProblem(error);
 
@@ -112,7 +133,6 @@ describe('toProblem', () => {
     /** @type {const} */ ([
       ['INVALID_ULID', 404, 'NOT_FOUND'],
       ['AGGREGATE_TYPE_MISMATCH', 404, 'NOT_FOUND'],
-      ['AGGREGATE_FORGOTTEN', 410, 'GONE'],
       ['PAYLOAD_TOO_LARGE', 413, 'PAYLOAD_TOO_LARGE'],
     ]),
   )('returns the status for the error code %s', async (errorCode, expectedStatus, expectedCode) => {
@@ -214,11 +234,7 @@ describe('toErrorPage', () => {
   // After a ConsumerError, the web router returns an HTML page with status 202 (D-44).
   it('returns a page with status 202 for a ConsumerError', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const error = new ConsumerError({
-      consumer: 'FakeProjection',
-      aggregateUlid: ulid(),
-      cause: 'x',
-    });
+    const error = consumerErrorOf(ulid());
 
     const response = toErrorPage(error);
 

@@ -1,6 +1,6 @@
 # Change an event
 
-The stored events do not change, except when `forget()` erases a payload. durable-events runs the upcasters of an event class each time it reads a stored event: in `load()`, in a delivery, and in `replay()` (D-73).
+The stored events do not change. durable-events runs the upcasters of an event class each time it reads a stored event: in `load()`, in a delivery, and in `replay()` (D-73).
 
 The current version of an event class is the number of its upcasters plus 1. The event store keeps this version with each event. For a stored event, the library runs only the upcasters after its stored version.
 

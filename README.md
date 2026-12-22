@@ -209,7 +209,7 @@ The docs of the libraries:
 | Library | Local docs | Docs at the pinned commit (D-10) |
 | --- | --- | --- |
 | Zeg | `node_modules/@otar/zeg/README.md` | [README.md](https://github.com/otar/zeg/blob/f9a61454e9d61e33f7edf32a3961ef0e92c178af/README.md) |
-| durable-events | `node_modules/durable-events/README.md` | [README.md](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md) |
+| durable-events | `node_modules/durable-events/README.md` | [README.md](https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md) |
 | durable-migrations | `node_modules/durable-migrations/README.md` | [README.md](https://github.com/otar/durable-migrations/blob/46b6820d127bb3f5f4c358eb9e130e0861d29b81/README.md) |
 
 ## Folder layout
@@ -271,9 +271,7 @@ The API is under `/api`. The bodies of the requests and of the responses of the 
 - `GET /users/:ulid`: the web page of the user, with the email address. Each error of this route gets an error page with the status, not a problem response (D-42). A web route cannot use the path of a file in `public/`, for example `/` (D-45, D-78).
 - A ULID in the path that is not valid gets status 404 (D-35). If the body of the same request is not valid, the response gets status 400, not status 404. The reason: the controller validates the body before the handler loads the aggregate.
 - If a consumer fails after a write of an API route, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response.
-- Status 202 has two meanings, and the response does not show the difference (D-44). Thus the rule depends on the route:
-  - If the route stores events, the event store contains the events. Do not send the request again. Examples are the routes `POST /api/users` and `PUT /api/users/:ulid/email`.
-  - If the route erases data with `forget()`, send the request again. Nothing repeats `forget()` (D-73).
+- After a response with status 202, the event store contains the events. Thus do not send the request again (D-36, D-44).
 - Each HTML page and each error page of the Worker has two headers (D-128): `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. Thus put CSS and scripts in files in `public/`. To permit more sources, change the constant of the headers in `src/lib/html.js`. The JSON responses and the static assets, for example `public/index.html`, do not get these two headers (D-78).
 - The error page of status 400 gives each field that is not valid, with the message of zod (D-136).
 
@@ -318,14 +316,13 @@ The API router and the web router use the same table. A problem response gets th
 | `NOT_FOUND`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`             |
 | `DOMAIN_RULE`                                          | 409    | `DOMAIN_RULE`           |
 | `ConcurrencyError`                                     | 409    | `CONCURRENCY`           |
-| `AGGREGATE_FORGOTTEN`                                  | 410    | `GONE`                  |
 | `PAYLOAD_TOO_LARGE`                                    | 413    | `PAYLOAD_TOO_LARGE`     |
 | Each other error, also `ZegError`                      | 500    | `INTERNAL`              |
 
 - In the first column, each name in capital letters is an error code: the value of the property `code` of the error (D-43).
 - `NOT_FOUND` and `DOMAIN_RULE` are the two error codes of the kit, on a plain Error (D-41). An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. For these two error codes, `detail` is the text of the error. Thus give them only to an error with a text that an end user can read.
 - The third selector of the constant `BASE_SYNTAX` in `eslint.config.js` contains the list of the error codes of the kit. ESLint refuses an error code that is not in this list, for example `NOT_FUOND` (D-84). The rule `no-restricted-syntax` finds a wrong error code only in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable. To add an error code, add it to this list.
-- `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
+- `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
 - The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND` (D-43).
 - The response for a `ConsumerError` is not a problem response and not an error page (D-44). The section [Problem responses](#problem-responses) gives its body.
 - For status 500, the router writes one log line with the fields `name`, `message`, `code`, `stack`, and `cause` of the error (D-72).
@@ -445,14 +442,14 @@ To add a row for the admin controllers to `LAYERS`:
      },
      syntax: [
        {
-         selector: 'CallExpression[callee.property.name=/^(load|start|save|forget)$/]',
-         message: 'An admin controller does not load, start, save, or forget an aggregate (D-21).',
+         selector: 'CallExpression[callee.property.name=/^(load|start|save)$/]',
+         message: 'An admin controller does not load, start, or save an aggregate (D-21).',
        },
      ],
    },
    ```
 
-   For the file `admin.js`, the rules of this row replace the rules of the row `controller`. The row permits the aggregate classes for the method `redeliver()`, and the projections for `replay()`. Its selector finds a call of `load()`, `start()`, `save()`, or `forget()` (D-21, D-84). It finds no other use of an aggregate or of a projection. Thus use an aggregate class only for `redeliver()`, and a projection only for `replay()`.
+   For the file `admin.js`, the rules of this row replace the rules of the row `controller`. The row permits the aggregate classes for the method `redeliver()`, and the projections for `replay()`. Its selector finds a call of `load()`, `start()`, or `save()` (D-21, D-84). It finds no other use of an aggregate or of a projection. Thus use an aggregate class only for `redeliver()`, and a projection only for `replay()`.
 
 3. Add a self-test file for the row: `test/lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
 
@@ -546,7 +543,7 @@ if (result.skipped) {
 - `skipped: false` and `busy: true`: a delivery of this aggregate runs now. After 60 seconds, call `skip()` again.
 - `skipped: false` without `busy`: all consumers have this event already, or there is no stopped delivery (`position: null`).
 
-The alternative to `skip()` is to repair the consumer. After you repair the consumer and deploy the Worker, call `redeliver()`. See the section "Poison events" of the [durable-events README](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#poison-events).
+The alternative to `skip()` is to repair the consumer. After you repair the consumer and deploy the Worker, call `redeliver()`. See the section "Poison events" of the [durable-events README](https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#poison-events).
 
 #### replay()
 
@@ -567,7 +564,7 @@ const { lastSequence, events, done } = await replay({
 - If `done` is `false`, call `replay()` again with `after: lastSequence`. One request has limited time. Thus give a `limit`. Continue in the next request.
 - Without `consumers`, `replay()` runs all consumers that do not have `static replay = false`. Each reactor has `static replay = false`, for example `WelcomeEmailReactor`. Thus a replay does not send the welcome emails again (D-57).
 - If a consumer fails, `replay()` throws a `ConsumerError`. Repair the cause. Then call `replay()` with `after: error.resumeAfter`.
-- The live deliveries continue during a replay. Before you call `replay()` for an empty read model, read the section "Replay and live deliveries" of the [durable-events README](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#replay-and-live-deliveries).
+- The live deliveries continue during a replay. Before you call `replay()` for an empty read model, read the section "Replay and live deliveries" of the [durable-events README](https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#replay-and-live-deliveries).
 - `replay()` cannot fill a new column in a row that has a higher version than the event. The version guard refuses the older event (D-56). If old events must fill a new column, a coding agent tells you this limit and asks you what to do (D-91).
 
 ### Enable traces
@@ -799,7 +796,7 @@ A project starts with the name `morning-fire` (D-06). To rename a project:
 Each rule for both groups, people and coding agents, is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-04). The steps for the row of the admin controllers in [Admin calls](#admin-calls) are an exception (D-73). Before you change the code or deploy the Worker, read these rules:
 
 - Before the first deploy to production, select the event store instances (D-55): [AGENTS.md, Rules for both groups](AGENTS.md#rules-for-both-groups).
-- Erase personal data with `forget()` (D-73): [docs/recipes/erase-personal-data.md](docs/recipes/erase-personal-data.md).
+- Before the project stores the first event with personal data, select its method for personal data (D-73): [AGENTS.md, Personal data](AGENTS.md#personal-data).
 - Change an event with an upcaster and `formerNames` (D-73): [docs/recipes/change-an-event.md](docs/recipes/change-an-event.md).
 - Guard against lost updates with `ETag` and `If-Match` (D-73): [docs/recipes/guard-against-lost-updates.md](docs/recipes/guard-against-lost-updates.md).
 - Do not roll back past a deploy that stored new events (D-91): [AGENTS.md, Rollbacks](AGENTS.md#rollbacks).
@@ -811,7 +808,7 @@ The three libraries are git dependencies with a full commit SHA, because they ar
 | Package | Version | Field of `package.json` |
 | --- | --- | --- |
 | `@otar/zeg` | 0.1.0, commit `f9a61454e9d61e33f7edf32a3961ef0e92c178af` | `dependencies` |
-| `durable-events` | 0.5.0, commit `62cafa893557997d0c26458bb09c5047ac109536` | `dependencies` |
+| `durable-events` | 0.5.0, commit `f894881c2b5385a63cd171fca4cbe9d57f0a82a0` | `dependencies` |
 | `durable-migrations` | 0.1.0, commit `46b6820d127bb3f5f4c358eb9e130e0861d29b81` | `dependencies` |
 | `itty-router` | 5.0.24 | `dependencies` |
 | `zod` | 4.6.7 | `dependencies` |

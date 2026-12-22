@@ -224,4 +224,4 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
 7. To add the create route, do the part [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route). Its controller makes the ULID of the new aggregate (D-34). Its route tests send the create request through the Worker (D-86).
 
 [de-create]: ../../node_modules/durable-events/README.md#a-create-request-that-comes-again
-[de-create-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#a-create-request-that-comes-again
+[de-create-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#a-create-request-that-comes-again
