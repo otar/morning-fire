@@ -83,14 +83,3 @@ const HEADERS = {
 export function htmlPage(page, status = 200) {
   return new Response(String(html`${page}`), { status, headers: HEADERS });
 }
-
-// Returns a response with status 303 See Other. The browser then gets the page at `location` with
-// the method GET (D-136). `headers` contains more headers, for example Set-Cookie.
-/**
- * @param {string} location
- * @param {Record<string, string>} [headers]
- * @returns {Response}
- */
-export function redirect(location, headers = {}) {
-  return new Response(null, { status: 303, headers: { location, ...headers } });
-}

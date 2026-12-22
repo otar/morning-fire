@@ -227,6 +227,18 @@ const WORKER_ENTRY_SYNTAX = [
   },
 ];
 
+// The path of each route is in the table ROUTES of src/lib/routes.js. A routes file gets it with
+// routePath(). The selector finds each other first argument in a call of a method of the router,
+// also in a chain (D-141).
+const ROUTES_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(?:all|delete|get|head|options|patch|post|put)$/]:not([arguments.0.callee.name='routePath'])",
+    message:
+      "Get the path of a route with routePath() of src/lib/routes.js, for example router.get(routePath('users.show'), getUserController) (D-141).",
+  },
+];
+
 // A call of command() or query() (D-135).
 const DISPATCH = 'CallExpression[callee.name=/^(command|query)$/]';
 
@@ -373,7 +385,8 @@ const READ_MODEL_SYNTAX = [
 // rules. A new error code in BASE_SYNTAX is the exception (D-41). The kit has no row for the
 // authentication guard and no row for the admin controllers. AGENTS.md and README.md give these
 // rows (D-135). Revision 11 added the rows store, stub helpers, and view, the selector getByName,
-// and NO_HTML_SYNTAX (D-137, D-139, D-140).
+// and NO_HTML_SYNTAX (D-137, D-139, D-140). Revision 12 added ROUTES_SYNTAX, and the import of
+// src/lib/routes.js in the rows API routes, web routes, and view (D-141).
 const LAYERS = [
   // The Worker entry exports each Durable Object class: the read-model classes and the stores
   // (D-61, D-137).
@@ -401,15 +414,18 @@ const LAYERS = [
     },
     syntax: NO_HTML_SYNTAX,
   },
+  // A routes file gets the path of each route with routePath() of src/lib/routes.js (D-47, D-141).
   {
     name: 'API routes',
     files: ['src/http/routes/api.js'],
-    imports: ['#/http/controllers/api/*.js'],
+    imports: ['#/http/controllers/api/*.js', '#/lib/routes.js'],
+    syntax: ROUTES_SYNTAX,
   },
   {
     name: 'web routes',
     files: ['src/http/routes/web.js'],
-    imports: ['#/http/controllers/web/*.js'],
+    imports: ['#/http/controllers/web/*.js', '#/lib/routes.js'],
+    syntax: ROUTES_SYNTAX,
   },
   // A web controller gives the data of a page to a page view of src/views/pages/. It imports no
   // layout, no partial, and no tag html (D-140).
@@ -501,12 +517,13 @@ const LAYERS = [
   // (D-62, D-139).
   { name: 'stub helpers', files: ['src/lib/durableObjects.js'], allow: ['getByName'] },
   // A view makes the HTML of a layout, a page, or a partial (D-140). It gets all data in its
-  // arguments. Thus it imports only src/lib/html.js and other views. It does not dispatch, and it
-  // uses no binding.
+  // arguments. Thus it imports only src/lib/html.js, src/lib/routes.js, and other views. It makes
+  // the URL of a link or of a form with route() of src/lib/routes.js (D-141). It does not dispatch,
+  // and it uses no binding.
   {
     name: 'view',
     files: ['src/views/*/*.js'],
-    imports: ['#/lib/html.js', '#/views/*/*.js'],
+    imports: ['#/lib/html.js', '#/lib/routes.js', '#/views/*/*.js'],
   },
 ];
 

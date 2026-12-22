@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { html, htmlPage, raw, redirect } from '#/lib/html.js';
+import { html, htmlPage, raw } from '#/lib/html.js';
 
 describe('the HTML helpers', () => {
   it('escapes each value of html`...`, in text and in an attribute', () => {
@@ -54,13 +54,5 @@ describe('the HTML helpers', () => {
 
     expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(page).not.toContain('<script>');
-  });
-
-  it('returns a redirect with status 303 and more headers', () => {
-    const response = redirect('/users', { 'set-cookie': 'session=x' });
-
-    expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('/users');
-    expect(response.headers.get('set-cookie')).toBe('session=x');
   });
 });

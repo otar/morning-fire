@@ -8,8 +8,9 @@ A project removes the example before it adds its own features. The example is th
    - the folder `src/http/controllers/`, with `api/users.js` and `web/users.js`
    - the folder `src/http/routes/`, with `api.js` and `web.js`. A routes function without routes does not use its parameter `router`. Then ESLint fails with the rule `no-unused-vars` (D-83).
    - the page view `src/views/pages/user.js`
-   - `test/aggregates/`, `test/consumers/projections/`, `test/consumers/reactors/`, `test/read-models/`, `test/http/controllers/`, and `test/index.test.js`.
-3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, the other files of `src/views/`, `test/setup.js`, `test/consumers/reactors.test.js`, `test/http/router.test.js`, `test/lib/html.test.js`, `test/views/`, and `test/lint-fixtures/`. `src/lib/` contains the HTML helpers in `src/lib/html.js` and the stub helpers in `src/lib/durableObjects.js` (D-121, D-128, D-139). The router uses the layout, the error page, and the partial of `src/views/` (D-140). Also keep the entry `"#/*": "./src/*"` of the field `imports` of `package.json` (D-127).
+   - `test/aggregates/`, `test/consumers/projections/`, `test/consumers/reactors/`, `test/read-models/`, `test/http/controllers/`, and `test/index.test.js`
+   - `test/lib/routes.test.js`. It uses the route names of the example (D-141).
+3. Keep `src/lib/`, `src/middleware/`, `src/http/router.js`, the other files of `src/views/`, `test/setup.js`, `test/consumers/reactors.test.js`, `test/http/router.test.js`, `test/lib/html.test.js`, `test/views/`, and `test/lint-fixtures/`. `src/lib/` contains the HTML helpers in `src/lib/html.js`, the stub helpers in `src/lib/durableObjects.js`, and the URL helpers in `src/lib/routes.js` (D-121, D-128, D-139, D-141). The router uses the layout, the error page, and the partial of `src/views/` (D-140). Also keep the entry `"#/*": "./src/*"` of the field `imports` of `package.json` (D-127).
 4. If the project keeps no pair of a kind, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
 5. If the project keeps no consumer, remove the cron trigger and `scheduled()` (D-79). Step 2 removes the cron test. If the project keeps the cron trigger, add the cron test of step 10 of [Add a consumer](add-a-consumer.md) (D-86).
 6. Remove the export of `UsersReadModel` from the Worker entry (D-61). Keep the two patterns of the consumer glob (D-123). A glob output with no files gives no consumer to durable-events.
@@ -93,9 +94,17 @@ A project removes the example before it adds its own features. The example is th
    router.all('*', webRouter.fetch);
    ```
 
-8. In `wrangler.jsonc`, remove the block `triggers` and its comment. Remove the binding `USERS_READ_MODEL` (D-61, D-79).
-9. If you do not know if the project deployed `UsersReadModel`, ask the person (D-91). If the project deployed `UsersReadModel` before, replace its entry in `exports` with `"UsersReadModel": { "type": "durable-object", "state": "deleted" }`. The schema of Wrangler 4.171.0 calls this entry a tombstone that retires the namespace of a removed class.
-10. If the project did not deploy `UsersReadModel`, remove its entry in `exports` (D-61).
+8. In `src/lib/routes.js`, remove each name from the table `ROUTES` (D-141). Keep the functions and the comments.
+
+   `src/lib/routes.js`, the table:
+
+   ```js
+   const ROUTES = {};
+   ```
+
+9. In `wrangler.jsonc`, remove the block `triggers` and its comment. Remove the binding `USERS_READ_MODEL` (D-61, D-79).
+10. If you do not know if the project deployed `UsersReadModel`, ask the person (D-91). If the project deployed `UsersReadModel` before, replace its entry in `exports` with `"UsersReadModel": { "type": "durable-object", "state": "deleted" }`. The schema of Wrangler 4.171.0 calls this entry a tombstone that retires the namespace of a removed class.
+11. If the project did not deploy `UsersReadModel`, remove its entry in `exports` (D-61).
 
     `wrangler.jsonc`, the blocks `durable_objects` and `exports` for a project that did not deploy `UsersReadModel`:
 
@@ -109,11 +118,11 @@ A project removes the example before it adds its own features. The example is th
     },
     ```
 
-11. Run `npm run fix`. It also writes `worker-configuration.d.ts` again (D-81).
-12. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
-13. Keep `test/http/router.test.js`, `test/lib/html.test.js`, and `test/views/layouts/app.test.js`. They do a test of `src/http/router.js`, of `src/lib/html.js`, and of `src/views/layouts/app.js`. They do not use the example (D-86). Also keep `test/consumers/reactors.test.js`. Without reactors, it passes (D-59, D-88).
-14. In the first paragraph of `public/index.html`, remove the sentence `The example also has a web page.` (D-78).
-15. Change each place of `README.md` that names a removed file, folder, class, binding, controller, or route (D-110, D-116). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
+12. Run `npm run fix`. It also writes `worker-configuration.d.ts` again (D-81).
+13. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
+14. Keep `test/http/router.test.js`, `test/lib/html.test.js`, and `test/views/layouts/app.test.js`. They do a test of `src/http/router.js`, of `src/lib/html.js`, and of `src/views/layouts/app.js`. They do not use the example (D-86). Also keep `test/consumers/reactors.test.js`. Without reactors, it passes (D-59, D-88).
+15. In the first paragraph of `public/index.html`, remove the sentence `The example also has a web page.` (D-78).
+16. Change each place of `README.md` that names a removed file, folder, class, binding, controller, or route (D-110, D-116). The route name `users.show` is also such a name (D-141). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
     - the introduction
     - the sections Quick start, Architecture, Folder layout, and API
     - the sections Admin calls, Enable traces, and Staging environment.
@@ -132,11 +141,11 @@ A project removes the example before it adds its own features. The example is th
 
     Keep the other text. Examples are the items about a path ULID, about a consumer error, and about the two headers of an HTML page in the section API. This text is true for each project.
 
-16. In a code block of `README.md`, replace each removed class with a class of the same kind from the project. If the project has no class of that kind, remove the lines that use the removed class. Then remove each line that makes a value that only the removed lines use. An example is `const userUlid = ...` in the code block of `redeliver()`. If the `if` block of `skip()` then contains only a comment, remove the `if` block.
-17. If the API table of `README.md` has no rows, keep its header row.
-18. Do not change the section [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. Do not change the recipe files in `docs/recipes/`. The flow and the recipes show the example as a pattern (D-116).
-19. Run `npm run fix` (D-82).
-20. Run `npm run check`.
+17. In a code block of `README.md`, replace each removed class with a class of the same kind from the project. If the project has no class of that kind, remove the lines that use the removed class. Then remove each line that makes a value that only the removed lines use. An example is `const userUlid = ...` in the code block of `redeliver()`. If the `if` block of `skip()` then contains only a comment, remove the `if` block.
+18. If the API table of `README.md` has no rows, keep its header row.
+19. Do not change the section [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. Do not change the recipe files in `docs/recipes/`. The flow and the recipes show the example as a pattern (D-116).
+20. Run `npm run fix` (D-82).
+21. Run `npm run check`.
 
 After this recipe, the check script runs four test files: `test/consumers/reactors.test.js`, `test/http/router.test.js`, `test/lib/html.test.js`, and `test/views/layouts/app.test.js`. To add the first feature, do the recipes [Add an event](add-an-event.md), [Add a command](add-a-command.md), and [Add a route](add-a-route.md). These recipes change the aggregate `UserAggregateRoot` of the example. For the first aggregate of the project, use the full files of [Add a consumer](add-a-consumer.md). These files are `WorkspaceAggregateRoot` in step 3 and its test in step 7. For a command and a route that make a new aggregate, use [Create an aggregate](add-a-command.md#create-an-aggregate) and [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route).
 
@@ -152,19 +161,28 @@ Zeg({
 });
 ```
 
-When the project gets the first API route, make the file `src/http/routes/api.js` again, with the function `apiRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the create route of [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route). For each other API route, do [Add a route](add-a-route.md).
+When the project gets the first API route, add its name and its path to the table `ROUTES` (D-141). Make the file `src/http/routes/api.js` again, with the function `apiRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the create route of [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route). For each other API route, do [Add a route](add-a-route.md).
+
+`src/lib/routes.js`, the table:
+
+```js
+const ROUTES = {
+  'api.users.store': '/users',
+};
+```
 
 `src/http/routes/api.js`:
 
 ```js
 // The API routes (D-40, D-47). router.js calls this function with the API router, which has the
-// base path /api. If two routes can match the same path, register the route with the fixed path
-// first (D-47).
+// base path /api. routePath() gives the path of each route from its name (D-141). If two routes can
+// match the same path, register the route with the fixed path first (D-47).
 import { registerUserController } from '#/http/controllers/api/users.js';
+import { routePath } from '#/lib/routes.js';
 
 /** @param {import('itty-router').RouterType} router */
 export function apiRoutes(router) {
-  router.post('/users', registerUserController);
+  router.post(routePath('api.users.store'), registerUserController);
 }
 ```
 
@@ -180,19 +198,27 @@ After the block of `apiRouter`:
 apiRoutes(apiRouter);
 ```
 
-When the project gets the first web route, make the file `src/http/routes/web.js` again, with the function `webRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the web route of [Add a web route](add-a-route.md#add-a-web-route).
+When the project gets the first web route, add its name and its path to the table `ROUTES` (D-141). Make the file `src/http/routes/web.js` again, with the function `webRoutes()` (D-40, D-47). Then add its import and its call to `src/http/router.js`. The example is the web route of [Add a web route](add-a-route.md#add-a-web-route).
+
+`src/lib/routes.js`, in the table `ROUTES`:
+
+```js
+'users.show': '/users/:ulid',
+```
 
 `src/http/routes/web.js`:
 
 ```js
 // The web routes: the paths outside /api (D-40, D-47). router.js calls this function with the web
-// router. A file in public/ comes before the Worker. Thus a web route cannot use the path of a file
-// in public/, for example / (D-45, D-78).
+// router. routePath() gives the path of each route from its name (D-141). A file in public/ comes
+// before the Worker. Thus a web route cannot use the path of a file in public/, for example /
+// (D-45, D-78).
 import { getUserController } from '#/http/controllers/web/users.js';
+import { routePath } from '#/lib/routes.js';
 
 /** @param {import('itty-router').RouterType} router */
 export function webRoutes(router) {
-  router.get('/users/:ulid', getUserController);
+  router.get(routePath('users.show'), getUserController);
 }
 ```
 
@@ -206,6 +232,82 @@ After the block of `webRouter`:
 
 ```js
 webRoutes(webRouter);
+```
+
+When the project gets the first route with a ULID in its path, make the test file of the URL helpers again (D-86, D-141). Replace the name `users.show` and its path with the name and the path of the route. The URL of an API route starts with `/api`.
+
+`test/lib/routes.test.js`:
+
+```js
+import { ulid } from 'durable-events';
+import { describe, expect, it } from 'vitest';
+import { redirect, route, routePath } from '#/lib/routes.js';
+
+describe('the URL helpers', () => {
+  it('gives the path of a route for the routes files', () => {
+    expect(routePath('users.show')).toBe('/users/:ulid');
+  });
+
+  it('gives the URL of a route', () => {
+    const userUlid = ulid();
+
+    expect(route('users.show', { ulid: userUlid })).toBe(`/users/${userUlid}`);
+  });
+
+  it('puts the third argument into the query string', () => {
+    const userUlid = ulid();
+
+    expect(route('users.show', { ulid: userUlid }, { tab: 'email', page: 2, all: false })).toBe(
+      `/users/${userUlid}?tab=email&page=2&all=false`,
+    );
+  });
+
+  it('encodes each value of the path and of the query string', () => {
+    expect(route('users.show', { ulid: 'a/b?c' }, { tab: 'x&y=z' })).toBe(
+      '/users/a%2Fb%3Fc?tab=x%26y%3Dz',
+    );
+  });
+
+  it('throws an error for a missing or empty parameter of the path', () => {
+    const message = 'The route users.show needs the parameter ulid.';
+
+    expect(() => route('users.show')).toThrow(message);
+    expect(() => route('users.show', { ulid: undefined })).toThrow(message);
+    expect(() => route('users.show', { ulid: '' })).toThrow(message);
+  });
+
+  it('throws an error for a field that is not in the path', () => {
+    expect(() => route('users.show', { ulid: ulid(), tab: 'email' })).toThrow(
+      'The path of the route users.show has no parameter tab.',
+    );
+  });
+
+  // The type check refuses the array and the object. Thus the test casts each value (D-80).
+  it('throws an error for a query value that is not a string, a number, or a boolean', () => {
+    for (const value of [null, undefined, ['a', 'b'], {}]) {
+      const tab = /** @type {any} */ (value);
+
+      expect(() => route('users.show', { ulid: ulid() }, { tab })).toThrow(
+        'The query field tab of the route users.show needs a string, a number, or a boolean.',
+      );
+    }
+  });
+
+  it('returns a redirect to a route with status 303 and more headers', () => {
+    const userUlid = ulid();
+
+    const response = redirect(
+      'users.show',
+      { ulid: userUlid },
+      { tab: 'email' },
+      { 'set-cookie': 'session=x' },
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`/users/${userUlid}?tab=email`);
+    expect(response.headers.get('set-cookie')).toBe('session=x');
+  });
+});
 ```
 
 When the project makes `src/http/routes/` again, add the text of the kit about the routes and the controllers to `README.md` again (D-110). Give only the files and the folders that the project has.

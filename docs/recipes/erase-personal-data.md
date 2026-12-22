@@ -111,6 +111,12 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    }
    ```
 
+   `src/lib/routes.js`, in the table `ROUTES`, after the line of `api.users.show` (D-141):
+
+   ```js
+   'api.users.destroy': '/users/:ulid',
+   ```
+
    `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. Add `forgetUserController` to it. In the order of the recipes, the import is:
 
    ```js
@@ -124,10 +130,10 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    } from '#/http/controllers/api/users.js';
    ```
 
-   In `apiRoutes()`, after `router.get('/users/:ulid', getUserController);`:
+   In `apiRoutes()`, after `router.get(routePath('api.users.show'), getUserController);`:
 
    ```js
-   router.delete('/users/:ulid', forgetUserController);
+   router.delete(routePath('api.users.destroy'), forgetUserController);
    ```
 
 10. Add the route to the section API of `README.md` (D-110). Put the row in the table after the row of `GET /api/users/:ulid`:
