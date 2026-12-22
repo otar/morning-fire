@@ -189,7 +189,23 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    });
    ```
 
-4. Add the route to `apiRoutes()` in `src/http/routes/api.js` (D-40, D-47). Write the path without `/api`, because the API router has the base path `/api` (D-40). If two routes of the list can match the same path, register the route with the fixed path first (D-47). If the project has no file `src/http/routes/api.js`, first make it. The end of [Remove the example](remove-the-example.md) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
+4. Add the name and the path of the route to the table `ROUTES` in `src/lib/routes.js` (D-141). The name contains `api.`, the noun of the path, a dot, and the action (D-50). Write the path without `/api`, because the API router has the base path `/api` (D-40).
+
+   `src/lib/routes.js`, in the table `ROUTES`, after the line of `api.users.email`:
+
+   ```js
+   'api.users.name': '/users/:ulid/name',
+   ```
+
+   After the line of `api.users.index`:
+
+   ```js
+   'api.users.workspace': '/users/:ulid/workspace',
+   ```
+
+   Then add the route to `apiRoutes()` in `src/http/routes/api.js` (D-40, D-47). Get its path with `routePath()` (D-141). If two routes of the list can match the same path, register the route with the fixed path first (D-47).
+
+   If the project has no file `src/http/routes/api.js`, first make it. The end of [Remove the example](remove-the-example.md) gives its code. In that code, do not use the controller and the route of the example. Add the import and the route of your controller as this step shows.
 
    `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. Add `changeUserNameController` to it:
 
@@ -209,16 +225,16 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    import { getWorkspaceController } from '#/http/controllers/api/workspaces.js';
    ```
 
-   In `apiRoutes()`, after `router.put('/users/:ulid/email', changeUserEmailController);`:
+   In `apiRoutes()`, after `router.put(routePath('api.users.email'), changeUserEmailController);`:
 
    ```js
-   router.put('/users/:ulid/name', changeUserNameController);
+   router.put(routePath('api.users.name'), changeUserNameController);
    ```
 
    At the end of `apiRoutes()`:
 
    ```js
-   router.get('/users/:ulid/workspace', getWorkspaceController);
+   router.get(routePath('api.users.workspace'), getWorkspaceController);
    ```
 
 5. Add a row for the route to the table of the section API of `README.md` (D-110). The columns are Route, Input, Message, and Success. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
@@ -334,6 +350,12 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    }
    ```
 
+   `src/lib/routes.js`, in the table `ROUTES` (D-141):
+
+   ```js
+   'api.users.store': '/users',
+   ```
+
    If the project has no file `src/http/routes/api.js`, make it with the code at the end of [Remove the example](remove-the-example.md). That code contains this route already. Else add the route to the file.
 
    `src/http/routes/api.js`, the import from `#/http/controllers/api/users.js`. If the file has this import already, add `registerUserController` to it:
@@ -345,7 +367,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    In `apiRoutes()`:
 
    ```js
-   router.post('/users', registerUserController);
+   router.post(routePath('api.users.store'), registerUserController);
    ```
 
 3. Add the route to the table of the section API of `README.md`. Do step 5 of [Add a route](#add-a-route) (D-110).
@@ -435,6 +457,7 @@ A web route has a path outside `/api`. Its controller returns an HTML page, or a
    - Use `raw()` only for HTML that the code makes.
    - Use `html` only as the tag of a template literal.
    - Validate a URL value with zod.
+   - Make the URL of each link and of each form with `route()` of `src/lib/routes.js` (D-141).
    - Put CSS and scripts in files in `public/`.
 
    `src/views/pages/user.js`:
@@ -456,6 +479,8 @@ A web route has a path outside `/api`. Its controller returns an HTML page, or a
 
 3. In the controller, do the steps of the [Checklist](../../AGENTS.md#routes) in their order (D-48). Give the data of the page to the page view. Return the page with `htmlPage(page)` of `src/lib/html.js` (D-128, D-140). The controller makes no HTML. If `page` is a plain string, `htmlPage()` escapes it. Thus a string adds no HTML to the page.
 
+   After a change, return `redirect()` of `src/lib/routes.js` with the name of the next route (D-136, D-141). An example is `redirect('users.show', { ulid: request.params.ulid })`.
+
    `src/http/controllers/web/users.js`:
 
    ```js
@@ -475,7 +500,12 @@ A web route has a path outside `/api`. Its controller returns an HTML page, or a
    }
    ```
 
-4. Add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get('/users/:ulid', getUserController);` (D-40, D-47). The web router has no base path. Thus write the full path. Import the controller with its import alias, for example `import { getUserController } from '#/http/controllers/web/users.js';` (D-127). Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78). If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](remove-the-example.md) gives its code. In that code, do not use the import and the route of the example. Add the import and the route of your controller as this step shows.
+4. Add the name and the path of the route to the table `ROUTES` in `src/lib/routes.js`, for example `'users.show': '/users/:ulid',` (D-141). The web router has no base path. Thus write the full path. Do not give the route the path of a file in `public/`, for example `/` (D-45, D-78).
+
+   Then add the route to `webRoutes()` in `src/http/routes/web.js`, for example `router.get(routePath('users.show'), getUserController);` (D-40, D-47). Import the controller with its import alias, for example `import { getUserController } from '#/http/controllers/web/users.js';` (D-127).
+
+   If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](remove-the-example.md) gives its code. In that code, do not use the controller and the route of the example. Add the import and the route of your controller as this step shows.
+
 5. Add a row for the route to the table of the section API of `README.md` (D-110). The row of `GET /users/:ulid` is the example.
 6. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 7 of [Add a route](#add-a-route). Make sure that each response has the correct status. Make sure that each HTML page and each error page has the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42). Do not compare markup across two lines (D-128). Also make sure that the page and the error page have the two headers of `htmlPage()` (D-86, D-128).
 

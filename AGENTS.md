@@ -39,6 +39,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Route:** an HTTP method and a path, and the controller that itty-router calls for them (D-47).
 - **API route:** a route with a path under `/api`. Its controller returns JSON (D-40).
 - **Web route:** a route with a path outside `/api`. Its controller returns an HTML page, or a redirect after a change (D-40, D-136).
+- **Route name:** the name of a route in the table `ROUTES` of `src/lib/routes.js`, for example `users.show` (D-141).
 - **Controller:** the function that itty-router calls for a route. A controller validates the input, makes a message, and dispatches the message (D-48).
 - **Authentication guard:** a function in the option `before` of the API router and of the web router. It makes sure that a request is authenticated before a controller runs. Its file is `src/http/guards/authentication.js` (D-121, D-135).
 - **Admin controller:** a controller in the file `src/http/controllers/api/admin.js` that contains an admin call of durable-events, for example `replay()`. It makes no message. The kit has no admin controller (D-05, D-129).
@@ -46,7 +47,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Worker entry:** `src/index.js` (D-120).
 - **Read model:** the data that query handlers read. **Read-model class:** the SQLite Durable Object class that keeps one read model (D-60). **Read-model binding:** the binding of a read-model class in `wrangler.jsonc`, for example `USERS_READ_MODEL` (D-129).
 - **Layer:** a kind of file in `src/`, for example the controllers or the aggregates. Each row of the table `LAYERS` in `eslint.config.js` is one layer (D-129).
-- **Self-test file:** a file in `test/lint-fixtures/`. Each line in it that breaks a rule of D-84, D-129, D-134, D-135, D-139, or D-140 has a disable comment (D-129).
+- **Self-test file:** a file in `test/lint-fixtures/`. Each line in it that breaks a rule of D-84, D-129, D-134, D-135, D-139, D-140, or D-141 has a disable comment (D-129).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62).
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row (D-56).
 - **Projection:** a consumer that writes a read model. Its file is in `src/consumers/projections/` (D-124). **Reactor:** a consumer that dispatches a follow-up command. Its file is in `src/consumers/reactors/` (D-124).
@@ -161,7 +162,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Keep the patterns of `import.meta.glob` relative. Keep the keys of a hand-written glob output relative (D-89, D-123).
 - Put each projection in `src/consumers/projections/` and each reactor in `src/consumers/reactors/` (D-124). Do not put a file directly in `src/consumers/`. No glob reads it (D-123).
 - Put only pairs in `src/commands/` and `src/queries/`: `X.js` and `XHandler.js` (D-121).
-- Put the helpers in `src/lib/`. The kit has the HTML helpers in `src/lib/html.js` and the stub helpers in `src/lib/durableObjects.js` (D-121, D-128, D-139).
+- Put the helpers in `src/lib/`. The kit has the HTML helpers in `src/lib/html.js`, the stub helpers in `src/lib/durableObjects.js`, and the URL helpers in `src/lib/routes.js` (D-121, D-128, D-139, D-141).
 - Put each view in `src/views/layouts/`, `src/views/pages/`, or `src/views/partials/`. Do not put a file directly in `src/views/` or in a subfolder of these folders (D-129, D-140).
 - Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers use the binding of a store. An authentication guard can also read a store (D-135). Get its stub with `store()` of `src/lib/durableObjects.js`, for example `store(env.ACCOUNTS_STORE)` (D-139).
 - The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-121).
@@ -208,8 +209,15 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 
 - Put only the routers, the routes, the controllers, the problem responses, and the error-page responses in `src/http/` (D-121). If the project has authentication, put the authentication guard and the other access checks in `src/http/guards/` (D-121, D-135).
 - Do not add a route to `src/http/router.js`. This file contains only the configuration of the routers (D-40).
+- Give each route a name in the table `ROUTES` of `src/lib/routes.js`. The table gives the path of each route (D-141).
+- Name a route with the noun of its path, a dot, and the action (D-50, D-141). The action is `index` for a list, `show` for one item, `store` for a create, and `destroy` for an erasure. For each other route, the action is the last part of the path, for example `email`.
+- Start the name of an API route with `api.`, for example `api.users.store`. In the table, write its path without `/api`. The API router has the base path `/api` (D-40, D-141).
 - Add each API route to `apiRoutes()` in `src/http/routes/api.js`. Add each web route to `webRoutes()` in `src/http/routes/web.js` (D-40, D-47).
-- In `apiRoutes()`, write the path without `/api`, for example `router.post('/users', registerUserController)`. The API router has the base path `/api` (D-40).
+- In these two files, get each path with `routePath()`, for example `router.post(routePath('api.users.store'), registerUserController)`. ESLint refuses each other form of a path (D-129, D-141).
+- In a controller and in a view, make the URL of a route with `route(name, params, query)` of `src/lib/routes.js`. For example, `route('users.show', { ulid })` gives `/users/<ULID>` (D-141).
+- Put the values of the path into `params`. Put the fields of the query string into `query`. For a missing parameter and for an unknown field of `params`, `route()` throws an error (D-141).
+- Give a field to `query` only if it has a value. For the value `null` or `undefined`, `route()` throws an error (D-141).
+- In the code of `src/`, write the path of a route only in the table `ROUTES` (D-141).
 - Put each API controller in `src/http/controllers/api/`. Put each web controller in `src/http/controllers/web/` (D-47).
 - Put the controllers of one aggregate type and one kind in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` (D-47).
 - Name a controller with the name of its message in lower camel case and `Controller`, for example `registerUserController` (D-47, D-50). Use this rule for the API controllers and for the web controllers. The folder shows the kind (D-47).
@@ -226,7 +234,9 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
   5. Return the response. An API controller returns JSON. A web controller gives the data of the page to a page view of `src/views/pages/`, and returns the page with `htmlPage()` of `src/lib/html.js`. An example is `htmlPage(userPage({ email }))` (D-48, D-128, D-140).
 - In a web controller, validate a form with an inline `z.object()`: `z.object({ ... }).parse(await request.formData().then((form) => Object.fromEntries(form)).catch(() => null))` (D-136).
 - Give each web route for a change the method `POST`. An HTML form cannot send `PUT` or `DELETE`. Thus give the route a path for its action, for example `POST /users/:ulid/email` (D-136).
-- After a change in a web controller, return `redirect()` of `src/lib/html.js`, with status 303 and the path of the next page. This rule also applies to a web route for a create (D-34, D-49, D-136).
+- After a change in a web controller, return `redirect()` of `src/lib/routes.js` with the name of the next route. An example is `redirect('users.show', { ulid: request.params.ulid })`. The response gets status 303. This rule also applies to a web route for a create (D-34, D-49, D-136, D-141).
+- The first three arguments of `redirect()` are the arguments of `route()`. The fourth argument contains more headers, for example `set-cookie` (D-136, D-141).
+- For a redirect to a URL that is not a route, return `new Response(null, { status: 303, headers: { location: url } })`. Examples are a file of `public/` and a page of another site. `Response.redirect()` throws an error for a URL without an origin, for example `/` (D-141).
 - After a change, return a page with status 200 only if the page shows a value one time. An example is a new token. Give such a page the header `cache-control: no-store` (D-136).
 - Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` directly after it (D-37, D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake.
 - A different rule applies if the handler of a route does not load the aggregate of the path ULID and does not read its row. In the controller of such a route, call `isUlid()` of durable-events. If the value is not a ULID, throw an Error with the code `NOT_FOUND` (D-35). The kit has no such route.
@@ -260,12 +270,13 @@ The views in `src/views/` make the HTML of each page with the tag `html`. The we
 - Write the HTML of each page in a page view in `src/views/pages/`. Do not write HTML in a controller or in the router (D-140). In these files, ESLint refuses the import of `html` and `raw` from `#/lib/html.js`.
 - In a page view, put the content into the layout `appLayout({ title }, content)` of `src/views/layouts/app.js`. The error pages also use the layout (D-140).
 - Give a view all its data in one object argument. A layout gets the content as a second argument (D-140).
-- In a view, import only `#/lib/html.js` and other views. A view does not dispatch, and it uses no binding (D-129, D-140).
+- In a view, import only `#/lib/html.js`, `#/lib/routes.js`, and other views. A view does not dispatch, and it uses no binding (D-129, D-140, D-141).
 - In a controller and in the router, import only a page view. Do not import a layout or a partial (D-129, D-140).
 - Put a part that more than one page can use into a partial in `src/views/partials/`. Keep a part of one page in its page view (D-140).
 - Name a page view with the name of the page and `Page`, for example `userPage` in `src/views/pages/user.js`. Name a layout with its name and `Layout`, for example `appLayout`. Name a partial with a noun, for example `fieldErrors` (D-140).
 - Give `htmlPage()` the page and the status: `htmlPage(page, status)`. It sets the status and the headers. The layout makes the document (D-128, D-140).
 - Use HTML forms and links only. The pages have no script (D-136).
+- Make the URL of each link and of each form with `route()`, for example `<a href="${route('users.show', { ulid })}">` (D-141). ESLint does not find the URL of a route as text. For a file in `public/`, write the URL as text, for example `/`.
 - Put a value in an attribute only inside quotes (D-128).
 - Do not put a value of an end user into a `script` element, a `style` element, or a comment. Do not use such a value as a tag name or as an attribute name (D-128).
 - Use `raw()` only for HTML that the code makes. Never give a value of an end user to `raw()` (D-128).
@@ -315,7 +326,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
   {
     name: 'authentication guard',
     files: ['src/http/guards/*.js'],
-    imports: ['#/lib/durableObjects.js'],
+    imports: ['#/lib/durableObjects.js', '#/lib/routes.js'],
     packages: { 'cloudflare:workers': ['env'] },
   },
   ```
@@ -323,6 +334,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - Run the authentication guard in the option `before` of the API router and of the web router (D-135).
 - In the authentication guard, refuse each request by default. Keep a list of the public routes (D-135).
 - In the option `before`, `request.params` is empty. Thus compare the method and the path of the request with the list (D-135).
+- If the path of a public route has no parameter, get this path for the list with `route()`, for example `route('sessions.store')` (D-135, D-141).
 - In the authentication guard, you can read `env` and call `fetch()`, for example for a secret or a session store (D-135). Get the stub of a store with `store()` (D-137, D-139).
 - In the authentication guard, do not call `command()` or `query()`. Also do not use a read-model binding in it (D-25, D-135).
 - For a request that is not authenticated, throw an Error with a new error code. An example is `UNAUTHENTICATED` with status 401. Do the steps for a new error code in [Errors and log lines](#errors-and-log-lines) (D-41, D-135). RFC 9110 requires the header `WWW-Authenticate` in a 401 response.
@@ -475,7 +487,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - If you add, change, or remove a route, change the section API of `README.md` (D-110). Obey this rule for an API route and for a web route (D-45).
 - If a route changes the body of a response that exists, change the column Success of that route (D-110). This column is in the section API of `README.md`.
 - If a change makes a request or a response in `README.md` false, change it. Examples are in the sections Quick start and Architecture (D-110, D-116).
-- Do not add a table of the routes to `public/index.html`. The section API of `README.md` is the only table of the routes (D-78).
+- Do not add a table of the routes to `public/index.html`. The section API of `README.md` is the only table of the routes in the documents (D-78).
 
 #### Tests
 
@@ -503,6 +515,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - If the route has a path ULID and a body, send a body that is valid in these two tests. A body that is not valid gets status 400 before the handler loads the aggregate (D-35, D-86).
 - In a web route test, examine the two headers of `htmlPage()` on the page and on the error page (D-86, D-128).
 - In a web route test for a change, give the option `redirect: 'manual'` to `exports.default.fetch()`. Then the test reads the status 303 and the header `location` (D-136).
+- In a route test, write each path as text. Do not use `route()` in it. Then the test finds a wrong path in the table `ROUTES` (D-86, D-141).
 - In a test of an HTML page, do not compare markup across two lines (D-128).
 - For a new aggregate, start the aggregate test with `fromHistory()` and no events, not with `start()` (D-86).
 - In an aggregate test, compare the code of an error: `toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))` (D-86).
