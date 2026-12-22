@@ -1,50 +1,64 @@
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
-import { redirect, route, routePath } from '#/lib/routes.js';
+import { named, redirect, route } from '#/lib/routes.js';
+
+// The test gives names to its own paths. Thus it does not use a route of the project (D-141).
+named('test.show', '/tests/:ulid');
+named('api.test.show', '/tests/:ulid');
+named('api.test.index', '/tests');
 
 describe('the URL helpers', () => {
-  it('gives the path of a route for the routes files', () => {
-    expect(routePath('users.show')).toBe('/users/:ulid');
+  it('returns the path of a named route for the router', () => {
+    expect(named('test.email', '/tests/:ulid/email')).toBe('/tests/:ulid/email');
+  });
+
+  it('throws an error if two routes get the same name', () => {
+    expect(() => named('test.show', '/tests/:ulid')).toThrow('Two routes have the name test.show.');
   });
 
   it('gives the URL of a route', () => {
-    const userUlid = ulid();
+    const testUlid = ulid();
 
-    expect(route('users.show', { ulid: userUlid })).toBe(`/users/${userUlid}`);
+    expect(route('test.show', { ulid: testUlid })).toBe(`/tests/${testUlid}`);
   });
 
   it('adds /api to the URL of an API route', () => {
-    const userUlid = ulid();
+    const testUlid = ulid();
 
-    expect(route('api.users.show', { ulid: userUlid })).toBe(`/api/users/${userUlid}`);
-    expect(route('api.users.index')).toBe('/api/users');
+    expect(route('api.test.show', { ulid: testUlid })).toBe(`/api/tests/${testUlid}`);
+    expect(route('api.test.index')).toBe('/api/tests');
   });
 
   it('puts the third argument into the query string', () => {
-    const userUlid = ulid();
+    const testUlid = ulid();
 
-    expect(route('users.show', { ulid: userUlid }, { tab: 'email', page: 2, all: false })).toBe(
-      `/users/${userUlid}?tab=email&page=2&all=false`,
+    expect(route('test.show', { ulid: testUlid }, { tab: 'email', page: 2, all: false })).toBe(
+      `/tests/${testUlid}?tab=email&page=2&all=false`,
     );
   });
 
   it('encodes each value of the path and of the query string', () => {
-    expect(route('users.show', { ulid: 'a/b?c' }, { tab: 'x&y=z' })).toBe(
-      '/users/a%2Fb%3Fc?tab=x%26y%3Dz',
+    expect(route('test.show', { ulid: 'a/b?c' }, { tab: 'x&y=z' })).toBe(
+      '/tests/a%2Fb%3Fc?tab=x%26y%3Dz',
     );
   });
 
-  it('throws an error for a missing or empty parameter of the path', () => {
-    const message = 'The route users.show needs the parameter ulid.';
+  it('throws an error for a name that no route has', () => {
+    expect(() => route('test.shwo')).toThrow('No route has the name test.shwo.');
+    expect(() => redirect('/tests')).toThrow('No route has the name /tests.');
+  });
 
-    expect(() => route('users.show')).toThrow(message);
-    expect(() => route('users.show', { ulid: undefined })).toThrow(message);
-    expect(() => route('users.show', { ulid: '' })).toThrow(message);
+  it('throws an error for a missing or empty parameter of the path', () => {
+    const message = 'The route test.show needs the parameter ulid.';
+
+    expect(() => route('test.show')).toThrow(message);
+    expect(() => route('test.show', { ulid: undefined })).toThrow(message);
+    expect(() => route('test.show', { ulid: '' })).toThrow(message);
   });
 
   it('throws an error for a field that is not in the path', () => {
-    expect(() => route('users.show', { ulid: ulid(), tab: 'email' })).toThrow(
-      'The path of the route users.show has no parameter tab.',
+    expect(() => route('test.show', { ulid: ulid(), tab: 'email' })).toThrow(
+      'The path of the route test.show has no parameter tab.',
     );
   });
 
@@ -53,24 +67,24 @@ describe('the URL helpers', () => {
     for (const value of [null, undefined, ['a', 'b'], {}]) {
       const tab = /** @type {any} */ (value);
 
-      expect(() => route('users.show', { ulid: ulid() }, { tab })).toThrow(
-        'The query field tab of the route users.show needs a string, a number, or a boolean.',
+      expect(() => route('test.show', { ulid: ulid() }, { tab })).toThrow(
+        'The query field tab of the route test.show needs a string, a number, or a boolean.',
       );
     }
   });
 
   it('returns a redirect to a route with status 303 and more headers', () => {
-    const userUlid = ulid();
+    const testUlid = ulid();
 
     const response = redirect(
-      'users.show',
-      { ulid: userUlid },
+      'test.show',
+      { ulid: testUlid },
       { tab: 'email' },
       { 'set-cookie': 'session=x' },
     );
 
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe(`/users/${userUlid}?tab=email`);
+    expect(response.headers.get('location')).toBe(`/tests/${testUlid}?tab=email`);
     expect(response.headers.get('set-cookie')).toBe('session=x');
   });
 });
