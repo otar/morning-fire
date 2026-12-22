@@ -174,6 +174,8 @@ GET /api/users/:ulid
 
 Each method that a command handler calls returns the aggregate. Thus the handler calls the method and `save()` in one chain, for example `await user.changeEmail(email).save();` (D-138). The query handlers and the projections get a new stub of a read model with `readModel()` of `src/lib/durableObjects.js` (D-139).
 
+By default, a read model has one instance, `'global'` (D-62). A read model or a store can also have one instance for each key, for example one instance for each owner. The table `NAMES` of `src/lib/durableObjects.js` contains the entries for these read models and stores. Before you add or change an entry, read the rules in [AGENTS.md, Keys of read models and stores](AGENTS.md#keys-of-read-models-and-stores) (D-137, D-139).
+
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
 
 The projections are in `src/consumers/projections/`, and the reactors are in `src/consumers/reactors/`. durable-events sorts the paths of the consumers by character code. Thus each projection runs before each reactor (D-124). In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The file names have no numbers (D-50, D-124).
@@ -182,7 +184,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 
 - A controller calls `command()` or `query()`, not both. A read model can contain old data. Thus the aggregate contains each rule that must always be true (D-135).
 - The client does each check that only helps the end user, for example a check of a used email address. The client sends a read request before the write request (D-135).
-- Only a query handler and a projection use a read-model binding. ESLint reads these bindings from `wrangler.jsonc` (D-129).
+- Only a query handler and a projection use a read-model binding. The table `NAMES` of `src/lib/durableObjects.js` is the exception (D-139). ESLint reads these bindings from `wrangler.jsonc` (D-129).
 - Only durable-events uses the binding of the event store (D-54, D-129).
 - A command handler can use each other binding, and it can call `fetch()` (D-129).
 - An aggregate is synchronous, and it does no input and no output (D-134).
