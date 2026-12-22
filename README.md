@@ -15,6 +15,22 @@ All source files and test files are JavaScript files. TypeScript only does a typ
 
 This file is for people (D-110). `AGENTS.md` and the recipe files in `docs/recipes/` are for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
 
+## Why Morning Fire?
+
+In _Blue Eye Samurai_, a swordmaker's former apprentice comes back to the forge with a broken sword. She tries to make new steel. It crumbles, and she starts to think the problem is her. "Then what do I do?" she asks her old teacher.
+
+> "I only know how to make swords.  
+> Each morning, I start a fire.  
+> And begin again."
+>
+> The Swordmaker, season 1, episode 7
+
+What stayed with me was _each morning_. She asks how to get through a terrible day. He tells her what he does on an ordinary one.
+
+Software is like that. There's always another revision, or the project pivots, and we begin again. The philosophy of Morning Fire is that starting again should be easy.
+
+That's why it's built on event sourcing. It stores every change as an event instead of overwriting the old data. The steel can still crumble, but the history stays, and you can replay it into the next version. Then starting again is just another morning.
+
 ## Quick start
 
 You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.

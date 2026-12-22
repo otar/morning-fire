@@ -552,7 +552,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Do not run `eslint --fix` without the option `--fix-type problem,suggestion,layout`. Without this option, ESLint deletes each unused disable comment. Thus it hides a rule that permits too much. Use `npm run fix` (D-82, D-129).
 - Use the Prettier layout of `.prettierrc.json`: a line width of 100, single quotes, and trailing commas (D-83).
 - Accept the layout that Prettier gives to a template with the tag `html` (D-128).
-- Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117).
+- Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117). The section "Why Morning Fire?" of `README.md` is the exception. Do not rewrite it (D-117).
 - In a code comment, give the D-ID of the rule that the code obeys (D-117).
 
 #### Deploys
