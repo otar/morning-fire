@@ -1,4 +1,5 @@
-// The HTML helpers of the web controllers and of the error pages (D-121, D-128).
+// The HTML helpers of the views, of the web controllers, and of the router (D-121, D-128). The
+// views in src/views/ make the HTML of the pages (D-140).
 
 const ENTITIES = {
   '&': '&amp;',
@@ -71,25 +72,25 @@ const HEADERS = {
   'x-content-type-options': 'nosniff',
 };
 
-// Returns an HTML response with a small page. Make `body` with html`...`. If `body` is a string,
-// this function escapes it.
+// Returns an HTML response with the page, the status, and the headers of each HTML page (D-128).
+// Make `page` with a page view of src/views/pages/ (D-140). If `page` is a string, this function
+// escapes it. Thus a string cannot add HTML to the response.
 /**
- * @param {string} title
- * @param {unknown} body
+ * @param {unknown} page
  * @param {number} [status]
  * @returns {Response}
  */
-export function htmlPage(title, body, status = 200) {
-  const page = html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${title}</title>
-      </head>
-      <body>
-        ${body}
-      </body>
-    </html> `;
-  return new Response(String(page), { status, headers: HEADERS });
+export function htmlPage(page, status = 200) {
+  return new Response(String(html`${page}`), { status, headers: HEADERS });
+}
+
+// Returns a response with status 303 See Other. The browser then gets the page at `location` with
+// the method GET (D-136). `headers` contains more headers, for example Set-Cookie.
+/**
+ * @param {string} location
+ * @param {Record<string, string>} [headers]
+ * @returns {Response}
+ */
+export function redirect(location, headers = {}) {
+  return new Response(null, { status: 303, headers: { location, ...headers } });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { html, htmlPage, raw } from '#/lib/html.js';
+import { html, htmlPage, raw, redirect } from '#/lib/html.js';
 
 describe('the HTML helpers', () => {
   it('escapes each value of html`...`, in text and in an attribute', () => {
@@ -31,18 +31,16 @@ describe('the HTML helpers', () => {
     expect(String(html`<p>${['<a>', html`<b>x</b>`]}</p>`)).toBe('<p>&lt;a&gt;<b>x</b></p>');
   });
 
-  it('returns an HTML response with the status and an escaped title', async () => {
-    const response = htmlPage('A <title>', html`<p>Body</p>`, 404);
+  it('returns an HTML response with the page and the status', async () => {
+    const response = htmlPage(html`<p>Body</p>`, 404);
 
     expect(response.status).toBe(404);
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    const page = await response.text();
-    expect(page).toContain('<title>A &lt;title&gt;</title>');
-    expect(page).toContain('<p>Body</p>');
+    expect(await response.text()).toBe('<p>Body</p>');
   });
 
   it('gives each page the Content-Security-Policy header and the nosniff header', () => {
-    const response = htmlPage('Title', html`<p>Body</p>`);
+    const response = htmlPage(html`<p>Body</p>`);
 
     expect(response.headers.get('content-security-policy')).toBe(
       "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -50,11 +48,19 @@ describe('the HTML helpers', () => {
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
-  // A controller that gives a string, not html`...`, cannot add HTML to the page.
-  it('escapes a body that is a string', async () => {
-    const page = await htmlPage('Title', '<script>alert(1)</script>').text();
+  // A controller that gives a string, not a page view, cannot add HTML to the page (D-140).
+  it('escapes a page that is a string', async () => {
+    const page = await htmlPage('<script>alert(1)</script>').text();
 
     expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(page).not.toContain('<script>');
+  });
+
+  it('returns a redirect with status 303 and more headers', () => {
+    const response = redirect('/users', { 'set-cookie': 'session=x' });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/users');
+    expect(response.headers.get('set-cookie')).toBe('session=x');
   });
 });

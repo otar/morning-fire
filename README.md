@@ -121,10 +121,17 @@ The files in `src/http/` are the routers, the routes, and the controllers (D-40,
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
 - A controller validates the input, makes a message, and calls `command()` or `query()`, not both (D-21, D-135). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
-- An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
+- An API controller returns JSON. A web controller gives the data of the page to a page view of `src/views/pages/`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-140). After a change, a web controller returns `redirect()` with status 303 (D-136). A view makes the page with the tag `html`. The tag escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
 - `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options` (D-128).
 - A controller catches no error. The function in the option `catch` of the API router and of the web router changes each error into a response (D-40). An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
 - A `ConsumerError` is the exception. For this error, the function in the option `catch` of the router returns a response with status 202 (D-44). This response is not a problem response and not an error page.
+
+The HTML of the pages is in `src/views/` (D-140):
+
+- `src/views/layouts/app.js` contains `appLayout()`, the layout of each page and of each error page. It makes the full HTML document.
+- `src/views/pages/` contains one page view for each page, for example `userPage()` in `user.js`. The router makes each error page with `errorPage()`.
+- `src/views/partials/` contains the parts of the pages, for example `fieldErrors()`.
+- A view gets all data in its arguments. It imports only `src/lib/html.js` and other views. A controller and the router import only a page view (D-129).
 
 The flow of a write and a read in the example (D-27):
 
@@ -135,7 +142,7 @@ POST /api/users
   -> ulid() makes the ULID of the new user (D-34)
   -> command(new RegisterUser({ userUlid, email }))
   -> Zeg middleware: logDispatch, background, traceDispatch
-  -> RegisterUserHandler: UserAggregateRoot.start(userUlid), then register(email), then save()
+  -> RegisterUserHandler: UserAggregateRoot.start(userUlid).register(email).save()
        -> EventStore (Durable Object of durable-events) stores UserRegistered
        -> the consumers run in the same request:
             projections/UsersProjection   -> UsersReadModel (Durable Object with durable-migrations)
@@ -147,6 +154,8 @@ GET /api/users/:ulid
   -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
   -> 200 { "ulid": "...", "email": "..." }
 ```
+
+Each method that a command handler calls returns the aggregate. Thus the handler calls the method and `save()` in one chain, for example `await user.changeEmail(email).save();` (D-138). The query handlers and the projections get a new stub of a read model with `readModel()` of `src/lib/durableObjects.js` (D-139).
 
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
 
@@ -160,9 +169,11 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - Only durable-events uses the binding of the event store (D-54, D-129).
 - A command handler can use each other binding, and it can call `fetch()` (D-129).
 - An aggregate is synchronous, and it does no input and no output (D-134).
+- A view imports only `src/lib/html.js` and other views. A controller and the router import only a page view. They do not import `html` or `raw` (D-140).
+- Only `readModel()` and `store()` of `src/lib/durableObjects.js` call `getByName()` (D-62, D-139).
 - ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. ESLint reports a warning for such a comment, and this warning makes the script `lint` fail (D-129).
 
-The self-test files in `lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
+The self-test files in `test/lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
 
 A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
 
@@ -185,14 +196,14 @@ The docs of the libraries:
 
 ## Folder layout
 
-The folders are by kind. `src/http/` and `src/consumers/` have one subfolder for each kind (D-120):
+The folders are by kind. `src/http/`, `src/consumers/`, and `src/views/` have one subfolder for each kind (D-120):
 
 ```text
 public/               static assets
 src/
   index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
   http/
-    router.js         the routers, the problem responses, and the error pages
+    router.js         the routers, the problem responses, and the error-page responses
     routes/           api.js and web.js: the lists of the routes
     controllers/      api/ and web/: the controllers of each aggregate type
   commands/           Zeg pairs only: X.js and XHandler.js
@@ -205,8 +216,10 @@ src/
   read-models/        X.js for each read-model class
   middleware/         Zeg middleware functions
   lib/                html.js: the HTML helpers
+                      durableObjects.js: readModel() and store()
+  views/              layouts/, pages/, and partials/: the HTML of the pages
 test/                 the same folders as src/
-lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
+  lint-fixtures/      the self-test files of the ESLint rules (D-84, D-129)
 docs/decisions.md     the decisions of the kit
 docs/recipes/         the recipe files that AGENTS.md lists
 ```
@@ -224,7 +237,7 @@ The field `imports` of `package.json` gives the import aliases, and it is their 
 
 ## API
 
-The API is under `/api`. The bodies of the requests and of the responses of the API are JSON. A web route has a path outside `/api`, and it returns an HTML page (D-40). The example has these routes (D-45):
+The API is under `/api`. The bodies of the requests and of the responses of the API are JSON. A web route has a path outside `/api`. It returns an HTML page, or a redirect after a change (D-40, D-136). The example has these routes (D-45):
 
 | Route | Input | Message | Success |
 | --- | --- | --- | --- |
@@ -238,11 +251,12 @@ The API is under `/api`. The bodies of the requests and of the responses of the 
 - `GET /api/users`: the users come in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last user of the earlier page. `next` is the ULID of the last user, or `null` on the last page (D-46).
 - `GET /users/:ulid`: the web page of the user, with the email address. Each error of this route gets an error page with the status, not a problem response (D-42). A web route cannot use the path of a file in `public/`, for example `/` (D-45, D-78).
 - A ULID in the path that is not valid gets status 404 (D-35). If the body of the same request is not valid, the response gets status 400, not status 404. The reason: the controller validates the body before the handler loads the aggregate.
-- If a consumer fails after a write, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response.
+- If a consumer fails after a write of an API route, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response.
 - Status 202 has two meanings, and the response does not show the difference (D-44). Thus the rule depends on the route:
   - If the route stores events, the event store contains the events. Do not send the request again. Examples are the routes `POST /api/users` and `PUT /api/users/:ulid/email`.
   - If the route erases data with `forget()`, send the request again. Nothing repeats `forget()` (D-73).
 - Each HTML page and each error page of the Worker has two headers (D-128): `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. Thus put CSS and scripts in files in `public/`. To permit more sources, change the constant of the headers in `src/lib/html.js`. The JSON responses and the static assets, for example `public/index.html`, do not get these two headers (D-78).
+- The error page of status 400 gives each field that is not valid, with the message of zod (D-136).
 
 #### Problem responses
 
@@ -421,7 +435,7 @@ To add a row for the admin controllers to `LAYERS`:
 
    For the file `admin.js`, the rules of this row replace the rules of the row `controller`. The row permits the aggregate classes for the method `redeliver()`, and the projections for `replay()`. Its selector finds a call of `load()`, `start()`, `save()`, or `forget()` (D-21, D-84). It finds no other use of an aggregate or of a projection. Thus use an aggregate class only for `redeliver()`, and a projection only for `replay()`.
 
-3. Add a self-test file for the row: `lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
+3. Add a self-test file for the row: `test/lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
 
    ```js
    // A self-test file of the row "admin controller" (D-129).
@@ -758,7 +772,7 @@ A project starts with the name `morning-fire` (D-06). To rename a project:
 
 ## Limits of the example
 
-- The example does not make email addresses unique across users (D-53). Two users can have the same email address. A unique value across aggregates needs a separate step that reserves the value before an aggregate uses it. This is the reservation pattern.
+- The example does not make email addresses unique across users (D-53). Two users can have the same email address. A unique value across aggregates needs a separate step that reserves the value before an aggregate uses it. This is the reservation pattern. A store can keep the reservations (D-137).
 - One instance of `UsersReadModel`, with the name `'global'`, keeps all users (D-62). Thus all writes of the projection and all queries of the users go to one instance.
 
 ## Rules for both groups

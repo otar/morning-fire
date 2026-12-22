@@ -10,7 +10,7 @@ describe('UserAggregateRoot', () => {
   it('records UserRegistered for a new user', () => {
     const user = UserAggregateRoot.fromHistory(ulid(), []);
 
-    user.register('a@example.com');
+    expect(user.register('a@example.com')).toBe(user);
 
     expect(user.unsavedEvents).toHaveLength(1);
     expect(user.unsavedEvents[0]).toBeInstanceOf(UserRegistered);
@@ -32,7 +32,7 @@ describe('UserAggregateRoot', () => {
       new UserRegistered({ email: 'a@example.com' }),
     ]);
 
-    user.changeEmail('b@example.com');
+    expect(user.changeEmail('b@example.com')).toBe(user);
 
     expect(user.unsavedEvents).toHaveLength(1);
     expect(user.unsavedEvents[0]).toBeInstanceOf(UserEmailChanged);
@@ -44,7 +44,7 @@ describe('UserAggregateRoot', () => {
       new UserRegistered({ email: 'a@example.com' }),
     ]);
 
-    user.changeEmail('a@example.com');
+    expect(user.changeEmail('a@example.com')).toBe(user);
 
     expect(user.unsavedEvents).toEqual([]);
   });

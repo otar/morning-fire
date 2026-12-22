@@ -5,7 +5,8 @@ import { Router } from 'itty-router';
 import { ZodError } from 'zod';
 import { apiRoutes } from '#/http/routes/api.js';
 import { webRoutes } from '#/http/routes/web.js';
-import { html, htmlPage } from '#/lib/html.js';
+import { htmlPage } from '#/lib/html.js';
+import { errorPage } from '#/views/pages/error.js';
 
 const TITLES = {
   202: 'Accepted',
@@ -90,20 +91,15 @@ export function toProblem(error) {
   return problem(status, code, detail, extra);
 }
 
-// Returns an error page: a small HTML page with the status (D-42).
-function errorPage(status, detail) {
-  const title = `${status} ${TITLES[status]}`;
-  return htmlPage(
-    title,
-    html`<h1>${title}</h1>
-      <p>${detail}</p>`,
-    status,
-  );
+// Returns an error page with the status (D-42). The view errorPage() makes the page in the layout
+// (D-140). For status 400, the page gives the fields that are not valid (D-136).
+function errorResponse(status, detail, errors = []) {
+  return htmlPage(errorPage({ title: `${status} ${TITLES[status]}`, detail, errors }), status);
 }
 
 // Returns the 404 error page for a request that no web route handles (D-40).
 function notFoundPage() {
-  return errorPage(404, 'No route handles this request.');
+  return errorResponse(404, 'No route handles this request.');
 }
 
 // Changes an error into an error page for the web router (D-42, D-43). After a ConsumerError, the
@@ -111,10 +107,10 @@ function notFoundPage() {
 export function toErrorPage(error) {
   if (error instanceof ConsumerError) {
     logConsumerError(error);
-    return errorPage(202, 'The change is stored. A later step failed.');
+    return errorResponse(202, 'The change is stored. A later step failed.');
   }
-  const { status, detail } = describeError(error);
-  return errorPage(status, detail);
+  const { status, detail, extra } = describeError(error);
+  return errorResponse(status, detail, extra?.errors);
 }
 
 // The API router: the routes under /api. Each error gets a problem response. A ConsumerError gets

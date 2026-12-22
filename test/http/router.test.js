@@ -177,6 +177,29 @@ describe('toErrorPage', () => {
     expect(page).toContain('The user &lt;b&gt; does not exist.');
   });
 
+  // The error page of status 400 gives each field that is not valid (D-136).
+  it('returns status 400 with the zod issues for a ZodError', async () => {
+    const error = new ZodError([
+      { code: 'custom', path: ['email'], message: 'Not <valid>.', input: '' },
+    ]);
+
+    const response = toErrorPage(error);
+
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('<h1>400 Bad Request</h1>');
+    expect(page).toContain('<li>email: Not &lt;valid&gt;.</li>');
+  });
+
+  // A body that is not a form becomes null. Then the path of the zod issue is empty (D-136).
+  it('gives only the message for a zod issue with an empty path', async () => {
+    const error = new ZodError([{ code: 'custom', path: [], message: 'Not a form.', input: null }]);
+
+    const response = toErrorPage(error);
+
+    expect(await response.text()).toContain('<li>Not a form.</li>');
+  });
+
   it('returns status 409 for an Error with the code DOMAIN_RULE', async () => {
     const response = toErrorPage(
       Object.assign(new Error('The user exists already.'), { code: 'DOMAIN_RULE' }),
