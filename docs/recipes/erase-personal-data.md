@@ -21,7 +21,9 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    }
    ```
 
-2. In the handler, first make sure that the aggregate exists. `forget()` of an unknown ULID also marks this ULID as forgotten. If a store keeps personal data of the end user, delete this data before the call of `forget()` (D-137).
+2. In the handler, first make sure that the aggregate exists. `forget()` of an unknown ULID also marks this ULID as forgotten. If a store keeps personal data of the end user, delete this data before the call of `forget()` (D-137). A store with one instance for each key needs one of these two forms (D-139):
+   - If the key is the ULID of the user, call the store each time, also for a forgotten user.
+   - If the state of the aggregate contains the key, get the key from the loaded user. For a forgotten user, do not call the store. Its data is deleted already.
 3. For a forgotten aggregate, call `forget()` again. Then `forget()` of each consumer runs again, for example after a `ConsumerError`.
 
    `src/commands/ForgetUserHandler.js`:
@@ -53,7 +55,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
    ```
 
 4. In each consumer that keeps data of the aggregate, add the method `forget(aggregateUlid, aggregateType)` (D-73).
-5. In `forget()`, erase only the data of the aggregate type of the consumer. Two aggregates of different types can have the same ULID. Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
+5. In `forget()`, erase only the data of the aggregate type of the consumer. Two aggregates of different types can have the same ULID. Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). If the read model has one instance for each key, the key must be only the ULID of the forgotten aggregate. `forget()` of a consumer gets no other value (D-139).
 
    `src/consumers/projections/UsersProjection.js`, after the method `handle()`:
 

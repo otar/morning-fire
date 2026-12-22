@@ -387,7 +387,8 @@ const READ_MODEL_SYNTAX = [
 // rows (D-135). Revision 11 added the rows store, stub helpers, and view, the selector getByName,
 // and NO_HTML_SYNTAX (D-137, D-139, D-140). Revision 12 added ROUTES_SYNTAX, and the import of
 // src/lib/routes.js in the rows API routes, web routes, and view (D-141). Revision 13 changed
-// ROUTES_SYNTAX from routePath() to named() (D-141).
+// ROUTES_SYNTAX from routePath() to named() (D-141). Revision 15 changed the row stub helpers for
+// the table NAMES (D-139).
 const LAYERS = [
   // The Worker entry exports each Durable Object class: the read-model classes and the stores
   // (D-61, D-137).
@@ -499,8 +500,9 @@ const LAYERS = [
   },
   // A store keeps data that must not be in an event, for example password hashes (D-137). It is a
   // SQLite Durable Object, as a read-model class is. Thus it has the rules of a read-model class.
-  // Only the command handlers use its binding. ESLint does not find a use in a query handler or in
-  // a projection (D-129).
+  // Only the command handlers, the authentication guard of a project, and the table NAMES of
+  // src/lib/durableObjects.js use its binding (D-135, D-139). ESLint does not find a use in a query
+  // handler or in a projection (D-129).
   {
     name: 'store',
     files: ['src/stores/*.js'],
@@ -516,8 +518,14 @@ const LAYERS = [
   // The stub helpers of src/lib/durableObjects.js have their own row (D-139).
   { name: 'helper', files: ['src/lib/*.js'], ignores: ['src/lib/durableObjects.js'] },
   // Only the helpers readModel() and store() call getByName(). Thus each call gets a new stub
-  // (D-62, D-139).
-  { name: 'stub helpers', files: ['src/lib/durableObjects.js'], allow: ['getByName'] },
+  // (D-62, D-139). The table NAMES of this file uses the bindings of the read models and of the
+  // stores with one instance for each key (D-139).
+  {
+    name: 'stub helpers',
+    files: ['src/lib/durableObjects.js'],
+    packages: { 'cloudflare:workers': ['env'] },
+    allow: ['getByName', 'readModelBinding'],
+  },
   // A view makes the HTML of a layout, a page, or a partial (D-140). It gets all data in its
   // arguments. Thus it imports only src/lib/html.js, src/lib/routes.js, and other views. It makes
   // the URL of a link or of a form with route() of src/lib/routes.js (D-141). It does not dispatch,

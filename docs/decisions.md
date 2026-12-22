@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in twenty-nine rounds of questions from 2026-12-05 to 2026-12-22. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`.
+The owner made the decisions in thirty-one rounds of questions from 2026-12-05 to 2026-12-22. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`. Round 30 selected one table for the names of the instances, and answered its open points. Round 31 corrected the JSDoc type of this table.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -35,6 +35,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **Read model:** the data that query handlers read.
 - **Read-model class:** a SQLite Durable Object class that keeps one read model (D-60).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62). An event store instance is an instance of `EventStore` (D-55).
+- **Key of a read model or of a store:** the object that a caller gives to `readModel()` or to `store()`, for example `{ ownerUlid }`. The table `NAMES` of `src/lib/durableObjects.js` makes the name of the instance from it (D-139). This is not the Zeg term "key".
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row.
 - **Migration:** a SQL change of the database of a read-model class or of a store. durable-migrations runs it. This is not the Wrangler field `migrations` (D-61).
 - **Object key:** a key of a JavaScript object, for example the name of a migration in the object literal of the migrations (D-64). This is not the Zeg term "key".
@@ -303,7 +304,7 @@ To change a decision, change this file first. Then change the documents and the 
   - a new name for `command` or `query` in the import, also the name of the other function, for example `query as command`
   - a controller with more than one parameter, or with a rest parameter.
 
-  One authentication guard does the authentication. It runs in the option `before` of the API router and of the web router. It refuses each request by default, and it has a list of the public routes. It can read `env`, for example a secret. It can also read a session store in KV, D1, or a Durable Object, and it can call `fetch()`. It does not call `command()` or `query()`, and it uses no read-model binding (D-25, D-129).
+  One authentication guard does the authentication. It runs in the option `before` of the API router and of the web router. It refuses each request by default, and it has a list of the public routes. It can read `env`, for example a secret. It can also read a session store in KV, D1, or a Durable Object, and it can call `fetch()`. For a store with one instance for each key, the guard gets the key from the request (D-137, D-139). It does not call `command()` or `query()`, and it uses no read-model binding (D-25, D-129).
 
   The authentication guard puts the ID of the end user on the request. The controller puts this ID into the message (D-114). A file in `public/` comes before the Worker (D-78). The authentication guard does not examine a request for such a file. Thus a project puts no private file in `public/`.
 
@@ -437,7 +438,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-60** Each read model has its own read-model class. The class is a SQLite Durable Object. The example has one read-model class: `UsersReadModel`.
 - **D-61** `wrangler.jsonc` declares the Durable Object classes with the field `exports`, because the test deploy (D-92) passed with this field (fact 25). The fallback was the field `migrations` with `new_sqlite_classes` (fact 11). **(detail)** The bindings are `EVENT_STORE` for `EventStore` and `USERS_READ_MODEL` for `UsersReadModel`. Each read-model class is a named export of its file. The Worker entry exports each Durable Object class by name, because the field `class_name` of a binding names an export of the Worker (fact 27). D-126 gives the place of these exports in the Worker entry.
-- **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. A project can also have a read model with one instance for each key (D-139). The Worker gets a new stub for each call, with `readModel()` of `src/lib/durableObjects.js`, for example `readModel(env.USERS_READ_MODEL)` (D-139). The reason: a stub keeps the error of a failed start (fact 13).
+- **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. A project can also have a read model with one instance for each key. Then the table `NAMES` of `src/lib/durableObjects.js` has an entry for this read model (D-139). The Worker gets a new stub for each call, with `readModel()` of `src/lib/durableObjects.js`, for example `readModel(env.USERS_READ_MODEL)` (D-139). The reason: a stub keeps the error of a failed start (fact 13).
 - **D-63** The constructor of a read-model class calls `runMigrations()`. The arguments are `ctx.storage` and the object literal of the migrations (D-64). **(detail)** The call is inside `ctx.blockConcurrencyWhile()`. The constructor does not catch an error from `runMigrations()`. Both rules come from the durable-migrations README.
 - **D-64** The migrations of a read-model class are one object literal in the call of `runMigrations()`, in the constructor of the class. An example is the constructor of `UsersReadModel` in `src/read-models/UsersReadModel.js`. The kit has no file `<Class>.migrations.js`. The read-model test has the constant `migrationNames`. The test compares the names in the table `_migrations` with this constant (D-86).
 
@@ -453,6 +454,12 @@ To change a decision, change this file first. Then change the documents and the 
 
   A store can keep personal data of an end user, for example the email address and the password hash. `forget()` does not erase this data. Thus the command handler of the erasure first deletes the data of the end user from the store. Then it calls `forget()` (D-22, D-73).
 
+  A store can have one instance for each key. D-139 gives the rules for a key. These rules apply only to a store:
+  - Each command message that uses the store contains the key. An authentication guard gets the key from the request (D-135).
+  - If the store keeps personal data, its key is the ULID of the aggregate, or the state of the aggregate contains each part of the key. The reason: the command handler of the erasure must find the instance. This handler loads the aggregate before it calls `forget()`. Thus it can get the key from the state of the aggregate, not from the message. If the aggregate is forgotten, `load()` throws an error, and the handler has no state. Then it does not call the store. The data is deleted already, because an error of the store stops the handler before `forget()`.
+  - A project selects the key of a store before the first deploy of the store to production.
+  - A project does not add or change the entry of a store that has data in production. `replay()` cannot fill a store, because its data is not in an event. The old data stays in the old instance, and the new instances are empty.
+
   **(detail)** These rules apply:
   - The event store cannot do the work of a store, for four reasons:
     - A hash is a secret, and an event is permanent. Each consumer and each replay gets the event. A new hash algorithm cannot change an old event. The durable-events README forbids secrets in an event.
@@ -461,7 +468,7 @@ To change a decision, change this file first. Then change the documents and the 
     - An event for each frequent change, for example each log-in, makes an aggregate large. `load()` applies all events of an aggregate, and durable-events has no snapshots.
   - A store obeys the rules of a read-model class (D-60 to D-66). durable-migrations runs its migrations (D-63, D-64).
   - The class name of a store does not end in `ReadModel`. Thus ESLint does not use the rules of a read-model binding for its binding (D-129).
-  - Only the command handlers use the binding of a store. A command handler gets the stub with `store()` of `src/lib/durableObjects.js` (D-139). If a project adds an authentication guard, the guard can also read a store (D-135).
+  - Only the command handlers use the binding of a store. A command handler gets the stub with `store()` of `src/lib/durableObjects.js` (D-139). There are two exceptions. If a project adds an authentication guard, the guard can also read a store (D-135). The table `NAMES` of `src/lib/durableObjects.js` uses the binding of a store with one instance for each key (D-139).
   - A controller does not use `env` (D-26). Thus each change of a store is a command. A command handler that changes only a store uses no aggregate (D-22).
   - The test of a store is `test/stores/<Class>.test.js`. It uses the method of a read-model test (D-86).
   - The owner approved these changes of the layer rules (D-129):
@@ -469,12 +476,26 @@ To change a decision, change this file first. Then change the documents and the 
     - the import of `#/stores/*.js` in the row `Worker entry`.
   - The self-test file of the row `store` is `test/lint-fixtures/src/stores/SelfTestStore.js`.
 
-- **D-139** The query handlers, the projections, and the command handlers get each stub with a helper of `src/lib/durableObjects.js`. `readModel(namespace, name)` gets the stub of a read model. `store(namespace, name)` gets the stub of a store (D-137). Without a name, the stub is of the instance `'global'` (D-62). An example is `readModel(env.USERS_READ_MODEL).getUser(userUlid)`. In `src/`, only these helpers call `getByName()`. **(detail)** These rules apply:
+- **D-139** The query handlers, the projections, and the command handlers get each stub with a helper of `src/lib/durableObjects.js`. `readModel(namespace, key)` gets the stub of a read model. `store(namespace, key)` gets the stub of a store (D-137). Both helpers get the name of the instance from one table: `NAMES` in the same file. The array `ENTRIES` contains the entries, and `NAMES` is a `Map` of this array. An entry contains a binding, and a function that makes the name from the key. A binding without an entry has the instance `'global'` (D-62). Examples are `readModel(env.USERS_READ_MODEL).getUser(userUlid)` and `readModel(env.WORKSPACES_READ_MODEL, { ownerUlid })`. In `src/`, only these helpers call `getByName()`.
+
+  In the kit, `ENTRIES` has no entry. It contains two examples as comments. The array has the JSDoc type, not `NAMES`: with a type on the `Map`, `tsc` refuses entries for different classes (fact 41). These rules apply to a key:
+  - The second argument of a helper is an object with the key, not a name.
+  - If a caller gives a key, but `NAMES` has no entry for the binding, the helper throws an error. If the key is missing or not complete, the helper also throws an error. These errors have no error code. Thus the response gets status 500 (D-43).
+  - No part of a name contains `:`. The character `:` joins the parts of a name.
+  - `tsc` does not find a wrong key. Thus a test uses the key.
+  - Two bindings of one class need two entries, because `NAMES` compares the binding objects (fact 38). `jurisdiction()` returns a new object. Thus `NAMES` has no entry for its result.
+  - The value of a key never changes. If this value changes, the old row stays in the old instance.
+  - For a read model, each event of the projection and each query message contains the key. If the key is the ULID of the aggregate, the projection uses `event.meta.aggregateUlid`.
+  - If a projection has a method `forget()`, there are only two correct forms. The key of the read model is only the ULID of the aggregate that the project erases, or the read model has the instance `'global'`. The reason: `forget()` of a consumer gets only the ULID and the type of the aggregate, and the events are erased already (D-73, fact 39).
+  - A new or changed entry of a read model moves the data to new instances. An agent asks the person first, and a person runs `replay()` to fill the new instances (D-04, D-73, D-91).
+  - The old instance of a read model keeps its data, and `forget()` does not find this data. If the old data is personal, the project does not add or change an entry. It makes a new read-model class with a new binding, an entry, and a new projection. After `replay()`, the query handlers use the new read model. Then the project removes the old class and its projection. In `exports`, the old class gets the state `deleted`. Then Cloudflare deletes the data of all its instances (D-61, fact 40).
+
+  D-137 gives the rules that apply only to a store. **(detail)** These rules also apply:
   - Each call of a helper gets a new stub, because a stub keeps the error of a failed start (D-62, fact 13).
   - The two helpers have the same code. The two names show the kind of the binding in the code.
   - The JSDoc template of the helpers keeps the types of the RPC methods. Thus `tsc` finds a wrong method name or a wrong field of an argument (D-80).
-  - A caller gives a name only for a read model with one instance for each key, for example one instance for each owner. This form is a shard. Each event of the projection and each query message of such a read model must contain the key.
-  - A new instance is empty. After a change to shards, a person runs `replay()` to fill the new instances (D-04, D-73, D-91).
+  - The kit file does not import `env`, because ESLint refuses an import without a use. A project adds this import with its first entry.
+  - The recipe file `docs/recipes/add-a-read-model-class.md` shows an entry, a name with two parts, and the tests of a key (D-112).
   - The example keeps the instance `'global'` of `UsersReadModel`, because `ListUsers` reads all users from one instance (D-62).
   - The read-model tests do not use the helpers. Each test gets a new instance with `getByName(ulid())` (D-86).
   - The owner approved these changes of the layer rules (D-129):
@@ -482,8 +503,9 @@ To change a decision, change this file first. Then change the documents and the 
     - the new row `stub helpers` for `src/lib/durableObjects.js`. It removes the selector with `allow`.
     - the entry `ignores` of the row `helper` for `src/lib/durableObjects.js`
     - the import of `#/lib/durableObjects.js` in the rows `query handler`, `projection`, and `command handler`.
+    - in revision 15, for the table `NAMES`: the row `stub helpers` permits the import of `env`, and it also removes the selector `readModelBinding` with `allow`. The binding of the event store stays forbidden in this file (D-54).
   - The row example of the authentication guard in `AGENTS.md` also imports `#/lib/durableObjects.js`. Without this import, a guard cannot get the stub of a store (D-135, D-137).
-  - The self-test file of the row `stub helpers` is `test/lint-fixtures/src/lib/durableObjects.js`. The self-test files of the rows `query handler`, `projection`, `helper`, and `store` each have a forbidden call of `getByName()`. The self-test files of the rows `query handler`, `projection`, and `command handler` each have a forbidden import of another file of `src/lib/`.
+  - The self-test file of the row `stub helpers` is `test/lint-fixtures/src/lib/durableObjects.js`. It has a correct table with a read-model binding and a store binding, and a forbidden use of the binding of the event store. The self-test files of the rows `query handler`, `projection`, `helper`, and `store` each have a forbidden call of `getByName()`. The self-test files of the rows `query handler`, `projection`, and `command handler` each have a forbidden import of another file of `src/lib/`.
   - The selector finds only the usual form `namespace.getByName(name)` (D-84). It does not find `idFromName()` with `get()`.
 
 ## Zeg middleware
@@ -563,11 +585,11 @@ To change a decision, change this file first. Then change the documents and the 
   - each constant that a row of `LAYERS` uses, for example `CONTROLLER_SYNTAX`
   - each function and each block that makes the layer rules, for example `layerBlock()` and the block `kit/layer/none`.
 
-  A coding agent asks the person before it changes this code. The reason: a list of the forbidden imports does not find a new package, for example an email library in a reactor. A list of the permitted imports finds it. A new error code is the exception, because the steps for a new error code add it to `BASE_SYNTAX` (D-41, D-84). An approved change of this code includes the deletion of each self-test line that the change permits, with its disable comment. D-137, D-139, and D-140 give the changes of the layer rules of revision 11. D-141 gives the changes of revisions 12 and 13.
+  A coding agent asks the person before it changes this code. The reason: a list of the forbidden imports does not find a new package, for example an email library in a reactor. A list of the permitted imports finds it. A new error code is the exception, because the steps for a new error code add it to `BASE_SYNTAX` (D-41, D-84). An approved change of this code includes the deletion of each self-test line that the change permits, with its disable comment. D-137, D-139, and D-140 give the changes of the layer rules of revision 11. D-141 gives the changes of revisions 12 and 13. D-139 also gives the change of revision 15.
 
   ESLint also finds these mistakes in `src/`:
   - an import of a handler. Only Zeg calls a handler (D-25).
-  - a read-model binding outside a query handler and a projection (D-21, D-23, D-124). A command handler can use each other binding, except the binding of the event store. It can also call `fetch()`.
+  - a read-model binding outside a query handler and a projection (D-21, D-23, D-124). The table `NAMES` of `src/lib/durableObjects.js` is the exception (D-139). A command handler can use each other binding, except the binding of the event store. It can also call `fetch()`.
   - the binding of the event store. Only durable-events uses it (D-54).
   - `env` in a form other than `env.NAME`: `env` as a value, a new name for `env` in the import, and `env[name]` (D-26). The shorthand `{ env }` is also an error. An object key and a name after a dot are not errors, for example `{ env: 'staging' }` and `body.env`. A read-model class is the exception: its constructor gives `env` to `super()`.
   - `env.valueOf()`. This call returns the object with all bindings (D-26).
@@ -597,7 +619,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   A small reader in `eslint.config.js` removes a byte order mark, the comments, and the trailing commas of `wrangler.jsonc`. The kit always has a binding of the class `EventStore` (D-61). If the reader finds no such binding, ESLint stops with an error. Thus an error of the reader cannot stop the selector for the binding of the event store.
 
-  The self-test files use the bindings `SELF_TEST_READ_MODEL` and `SELF_TEST_EVENT_STORE`. Thus they do not depend on the bindings of a project. The folder is in `test/`, because the self-test files are tests of the ESLint configuration. Some self-test files import modules that do not exist, on purpose. Thus `jsconfig.json` excludes `test/lint-fixtures/`, and `tsc` does not read it. Vitest runs only the files `*.test.js`, and the build does not read the self-test files. For a file in no row, ESLint reports the error on line 1. Thus line 1 of such a self-test file is the comment `// eslint-disable-line no-restricted-syntax`. If an approved change makes such a file match a row, the change also deletes this comment.
+  The self-test files use the bindings `SELF_TEST_READ_MODEL` and `SELF_TEST_EVENT_STORE`. Thus they do not depend on the bindings of a project. The self-test file of the row `stub helpers` also uses the name `SELF_TEST_STORE` for the binding of a store. No selector finds the binding of a store (D-137). The folder is in `test/`, because the self-test files are tests of the ESLint configuration. Some self-test files import modules that do not exist, on purpose. Thus `jsconfig.json` excludes `test/lint-fixtures/`, and `tsc` does not read it. Vitest runs only the files `*.test.js`, and the build does not read the self-test files. For a file in no row, ESLint reports the error on line 1. Thus line 1 of such a self-test file is the comment `// eslint-disable-line no-restricted-syntax`. If an approved change makes such a file match a row, the change also deletes this comment.
 
   The self-test files have these limits:
   - They find only a change that makes one of their lines correct. For example, they do not find a new folder in a row if no line imports a file of this folder.
@@ -645,6 +667,7 @@ To change a decision, change this file first. Then change the documents and the 
   - One route test sends a ULID with small letters in the query field `after`, and the response gets status 400 (D-35).
   - `test/lib/html.test.js` does the tests of the tag `html`, of `raw()`, and of `htmlPage()`. These tests include a value that contains HTML, a page that is a plain string, and the two headers (D-128).
   - `test/lib/routes.test.js` does the tests of `named()`, of `route()`, and of `redirect()`. These tests include each error of `named()` and of `route()` (D-136, D-141).
+  - `test/lib/durableObjects.test.js` does the tests of `readModel()` and of `store()`. Without a key, the stub is of the instance `'global'`. A key without an entry throws an error. The test also compares a binding object at module level with the object of a later access (D-139, fact 38). It uses only the binding `EVENT_STORE`, and it calls no method of the event store. Thus the recipe "remove the example" keeps this file.
   - A route test writes each path as text, not with `route()`. Thus it finds a wrong path in a routes file (D-141).
   - The web route tests examine the two headers on the page of a user and on a 404 error page. One web route test gets the page of a user with the email address `"><img src=x onerror=alert(1)>&'`. The test makes sure that the page contains only the escaped text (D-128).
   - A test of an HTML page does not compare markup across two lines (D-128).
@@ -718,7 +741,7 @@ To change a decision, change this file first. Then change the documents and the 
   - `add-a-query.md`: add a query
   - `add-an-event.md`: add an event
   - `add-a-consumer.md`: add a consumer (with the rules of D-59)
-  - `add-a-read-model-class.md`: add a read-model class
+  - `add-a-read-model-class.md`: add a read-model class. A part of this file gives a read model one instance for each key (D-139).
   - `add-a-migration.md`: add a migration
   - `add-a-route.md`: add a route
   - `change-an-event.md`: change an event, with an upcaster and `formerNames` (D-73)
@@ -848,6 +871,10 @@ The facts come from the examination of the libraries, from the spike, from the r
 35. Node.js 22.23.5 refuses the import `#/lib/html.js` with the error `ERR_INVALID_MODULE_SPECIFIER`. With the old entry `"#lib/*": "./src/lib/*"`, the same Node.js version accepts the import `#lib/html.js`. Node.js accepts an import that starts with `#/` from versions 24.14.0 and 25.4.0 (the history of the section "Subpath imports" of the Node.js documentation, and https://github.com/nodejs/node/pull/60864). On Node.js 22.23.5, Vite 8.4.1, Vitest 5.1.2, and `tsc` 7.0.2 accept the entry `"#/*": "./src/*"`, and the check script passes. No file that Node.js runs imports an alias.
 36. In `vite dev` with Vite 8.4.1, after a change of `src/http/routes/api.js`, this file and `src/http/router.js` run again. `src/lib/routes.js` does not run again. Thus its map keeps the names of the earlier run. In `vite dev`, `import.meta.hot` has a value. In Vitest and in the build output, it has no value.
 37. In workerd 1.20261201.1, `Response.redirect('/', 303)` throws `TypeError: Unable to parse URL: /`. With a full URL, for example `https://example.com/`, the response gets status 303.
+38. In workerd 1.20261201.1, each access of `env.NAME` gives the same object. An experiment of 2026-12-22 kept `env.USERS_READ_MODEL` and `env.EVENT_STORE` in constants at module level. Then it compared these constants with `env.NAME` during a request, in a query handler, in a command handler, and in a projection. In Vitest, in `vite dev`, and in the build output with `vite preview`, each comparison gave `true`. No known Cloudflare document promises the same object. No test in a deployed Worker ran. If the objects are different, each call with a key throws the error for a missing entry (D-139). `jurisdiction()` makes a new object (workerd `src/workerd/api/actor.c++`, method `DurableObjectNamespace::jurisdiction`). Local workerd throws the error `Jurisdiction restrictions are not implemented in workerd.` for this method.
+39. `forget()` of an aggregate class first erases the payloads of the events in the event store. Then it calls `forget(aggregateUlid, aggregateType)` of each consumer, with no other argument (durable-events `src/aggregate-root.js`). In an experiment of 2026-12-22, `load()` and `history()` threw an error with the code `AGGREGATE_FORGOTTEN` in this method of a consumer.
+40. The state `deleted` of an entry in `exports` deletes the namespace of the class and all its data permanently. The code of the Worker must not contain the class. No other Worker can have a binding for the namespace (https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/).
+41. `tsc` 7 gets the key type of `new Map([...])` from the first entry, also with a JSDoc type `Map<unknown, ...>` on the constant. In an experiment of 2026-12-22, a table with the bindings of two different classes gave the error TS2769. Two bindings of one class gave no error. The code ran correctly. With the JSDoc type on a separate array, `tsc` found no error in the correct entries, and it found an entry without a function.
 
 ## History
 
@@ -1043,3 +1070,12 @@ The facts come from the examination of the libraries, from the spike, from the r
 - Revision 14, 2026-12-22: the answers of round 29. The changes:
   - `README.md` has the new section "Why Morning Fire?". This section is an exception to the rule about Simplified Technical English (D-117).
   - D-117 changed.
+- Revision 15, 2026-12-22: the answers of rounds 30 and 31. The changes:
+  - `readModel(namespace, name)` and `store(namespace, name)` became `readModel(namespace, key)` and `store(namespace, key)`. The second argument is an object with the key. Both helpers get the name of the instance from the table `NAMES` of `src/lib/durableObjects.js`. In the kit, this table has no entry (D-62, D-139).
+  - A store can also have one instance for each key. D-137 gives the rules for the key of a store.
+  - The row `stub helpers` of `LAYERS` permits the import of `env` and a read-model binding, for the table `NAMES` (D-129, D-139). The owner did not change the message of the selector `readModelBinding`.
+  - `test/lib/durableObjects.test.js` is new. The recipe "remove the example" keeps it (D-86).
+  - Round 30 answered four open points: the key of a read model with a method `forget()`, the key of a store with personal data, a key with a value that changes, and the old data of a read model (D-137, D-139).
+  - Round 31 selected the array `ENTRIES` for the entries of `NAMES` (D-139). With the JSDoc type on the `Map`, `tsc` refused the example of the recipe (fact 41).
+  - D-62, D-86, D-112, D-129, D-135, D-137, and D-139 changed. Facts 38 to 41 are new.
+  - New term: key of a read model or of a store.
