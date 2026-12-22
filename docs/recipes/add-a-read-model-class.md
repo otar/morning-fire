@@ -1,6 +1,6 @@
 # Add a read-model class
 
-A read-model class is a SQLite Durable Object class that keeps one read model (D-60). The example adds `WorkspacesReadModel` and its projection `WorkspacesProjection`.
+A read-model class is a SQLite Durable Object class that keeps one read model (D-60). The example adds `WorkspacesReadModel` and its projection `WorkspacesProjection`. The read model has one instance, `'global'` (D-62). For one instance for each key, also do the part [Give a read model a key](#give-a-read-model-a-key).
 
 1. Give the class a name with a plural noun and `ReadModel` (D-50).
 2. Make the class `src/read-models/<Class>.js` (D-61, D-63). Write the migrations as one object literal in the call of `runMigrations()`, in the constructor (D-64). Do not make a migrations file. Obey the rules of [durable-migrations](../../AGENTS.md#durable-migrations). Give each RPC method a JSDoc `@param` and `@returns` (D-66).
@@ -225,3 +225,150 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
 
 14. Run `npm run fix` (D-82).
 15. Run `npm run check`.
+
+## Give a read model a key
+
+A read model can have one instance for each key, for example one instance for each owner. The table `NAMES` of `src/lib/durableObjects.js` contains each read model with a key (D-139). A store uses the same table, and `store()` has the same second argument. The example gives `WorkspacesReadModel` one instance for each owner.
+
+Before you start, read [Keys of read models and stores](../../AGENTS.md#keys-of-read-models-and-stores). That section also gives the rules for a store (D-137).
+
+1. Ask the person before you make this change (D-139). A new or changed entry moves the data to new instances. After the deploy, these instances are empty until a person runs `replay()`.
+2. If the old instance has personal data, do not change the read model. Do the steps in [Old personal data](#old-personal-data).
+3. Select the key (D-139):
+   - Select a key with a value that never changes.
+   - Make sure that each event of the projection contains the key. If the key is the ULID of the aggregate, use `event.meta.aggregateUlid`.
+   - Make sure that each query message contains the key. A query reads only one instance.
+   - If the projection has a method `forget()`, the key must be only the ULID of the aggregate that the project erases.
+4. Add the entry to the array `ENTRIES`. The table `NAMES` is a `Map` of this array. The function of the entry gets the key, and it returns the name of the instance. If two bindings have the same class, add an entry for each binding.
+
+   `src/lib/durableObjects.js`, after the first comment:
+
+   ```js
+   import { env } from 'cloudflare:workers';
+   ```
+
+   In the same file, the array `ENTRIES`. Keep the comment and the JSDoc type before it:
+
+   ```js
+   const ENTRIES = [[env.WORKSPACES_READ_MODEL, ({ ownerUlid }) => ownerUlid]];
+   ```
+
+5. If a name has more than one part, join the parts with `:`. No part contains this character. If a part is missing, the function must return `undefined`. Then the helper throws an error.
+
+   This example has a read model with one part, a read model with two parts, and a store:
+
+   ```js
+   import { env } from 'cloudflare:workers';
+
+   // Joins the parts of a name. If a part is missing, the result is undefined.
+   const isMissing = (part) => part === undefined || part === null || part === '';
+   const join = (...parts) => (parts.some(isMissing) ? undefined : parts.join(':'));
+
+   /** @type {[unknown, (key: any) => string | undefined][]} */
+   const ENTRIES = [
+     [env.WORKSPACES_READ_MODEL, ({ ownerUlid }) => ownerUlid],
+     [env.REPORTS_READ_MODEL, ({ ownerUlid, year }) => join(ownerUlid, year)],
+     [env.ACCOUNTS_STORE, ({ userUlid }) => userUlid],
+   ];
+   ```
+
+6. In the projection, give the key to `readModel()`. The second argument is an object with the key, not a name.
+
+   `src/consumers/projections/WorkspacesProjection.js`, the call in `handle()`:
+
+   ```js
+   await readModel(env.WORKSPACES_READ_MODEL, { ownerUlid: event.ownerUlid }).putWorkspace({
+     ulid: event.meta.aggregateUlid,
+     ownerUlid: event.ownerUlid,
+     version: event.meta.version,
+   });
+   ```
+
+7. In each query handler of the read model, give the key of the message to `readModel()`.
+
+   `src/queries/GetWorkspaceHandler.js` of the recipe [Add a query](add-a-query.md), the call in `handle()`:
+
+   ```js
+   const stub = readModel(env.WORKSPACES_READ_MODEL, { ownerUlid });
+   const workspace = await stub.getWorkspaceOfOwner(ownerUlid);
+   ```
+
+8. Change the first comment of the read-model class.
+
+   `src/read-models/WorkspacesReadModel.js`:
+
+   ```js
+   // The read-model class of the workspaces (D-60). Each owner has one instance. It keeps the
+   // workspaces of this owner (D-139).
+   ```
+
+9. Add the tests of the key. `tsc` does not find a wrong key. Thus a test must use the key (D-139). For a name with two parts, also do a test of a key without one part.
+
+   `test/lib/durableObjects.test.js`, after the import of `env`:
+
+   ```js
+   import { ulid } from 'durable-events';
+   ```
+
+   At the end of the file:
+
+   ```js
+   describe('the key of WorkspacesReadModel', () => {
+     it('selects one instance for each owner', () => {
+       const ownerUlid = ulid();
+
+       const stub = readModel(env.WORKSPACES_READ_MODEL, { ownerUlid });
+
+       expect(stub.id.equals(env.WORKSPACES_READ_MODEL.idFromName(ownerUlid))).toBe(true);
+     });
+
+     it('throws an error for a missing key', () => {
+       const message = 'The key of this read model or store is missing or not complete.';
+
+       expect(() => readModel(env.WORKSPACES_READ_MODEL)).toThrow(message);
+       expect(() => readModel(env.WORKSPACES_READ_MODEL, { userUlid: ulid() })).toThrow(message);
+     });
+   });
+   ```
+
+   `test/consumers/projections/WorkspacesProjection.test.js`, the first comment in `describe()`, and the call that reads the workspace:
+
+   ```js
+   // Each owner has one instance (D-139). Thus the test uses a new ULID as the owner (D-89).
+   ```
+
+   ```js
+   const stub = readModel(env.WORKSPACES_READ_MODEL, { ownerUlid });
+   const workspace = await stub.getWorkspaceOfOwner(ownerUlid);
+   ```
+
+10. Change the item of the class in the section Architecture of `README.md` (D-110):
+
+    ```md
+    - The read-model class `WorkspacesReadModel`, with the binding `WORKSPACES_READ_MODEL`. Each owner has one instance (D-139).
+    ```
+
+11. If the project deployed the read model before, tell the person to run `replay()` for the projection after the deploy (D-73, D-91). `README.md` shows the admin calls.
+12. Run `npm run fix` (D-82).
+13. Run `npm run check`.
+
+### Old personal data
+
+The old instance keeps its data after a new or changed entry. `forget()` of the projection does not find this data (D-139). If the data is personal, make three changes. Tell the person to deploy each change before the next change (D-91).
+
+1. In the first change, do these steps:
+   1. Add a new read-model class with a new name, a new binding, and a new projection. Do the steps of [Add a read-model class](#add-a-read-model-class).
+   2. For the new class, do steps 3 to 10 of [Give a read model a key](#give-a-read-model-a-key), without the query handlers.
+   3. If the old projection has a method `forget()`, add this method to the new projection.
+2. Tell the person to deploy the first change, and to run `replay()` for the new projection (D-73).
+3. In the second change, use the new read model in the query handlers.
+4. In the third change, remove the old projection, the old class, its tests, its export in `src/index.js`, and its binding in `wrangler.jsonc`.
+5. In the third change, also replace the entry of the old class in `exports` of `wrangler.jsonc`.
+
+   CAUTION: Make sure that the project does not need the old data. The deploy of this entry deletes the data of all instances of the class permanently (fact 40 of `docs/decisions.md`).
+
+   ```jsonc
+   "WorkspacesReadModel": { "type": "durable-object", "state": "deleted" },
+   ```
+
+6. After each change, run `npm run fix` and `npm run check` (D-82).

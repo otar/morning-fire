@@ -46,6 +46,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js` (D-120).
 - **Read model:** the data that query handlers read. **Read-model class:** the SQLite Durable Object class that keeps one read model (D-60). **Read-model binding:** the binding of a read-model class in `wrangler.jsonc`, for example `USERS_READ_MODEL` (D-129).
+- **Key of a read model or of a store:** the object that a caller gives to `readModel()` or to `store()`, for example `{ ownerUlid }`. The table `NAMES` of `src/lib/durableObjects.js` makes the name of the instance from it (D-139). This is not the Zeg term "key".
 - **Layer:** a kind of file in `src/`, for example the controllers or the aggregates. Each row of the table `LAYERS` in `eslint.config.js` is one layer (D-129).
 - **Self-test file:** a file in `test/lint-fixtures/`. Each line in it that breaks a rule of D-84, D-129, D-134, D-135, D-139, D-140, or D-141 has a disable comment (D-129).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62).
@@ -164,7 +165,7 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Put only pairs in `src/commands/` and `src/queries/`: `X.js` and `XHandler.js` (D-121).
 - Put the helpers in `src/lib/`. The kit has the HTML helpers in `src/lib/html.js`, the stub helpers in `src/lib/durableObjects.js`, and the URL helpers in `src/lib/routes.js` (D-121, D-128, D-139, D-141).
 - Put each view in `src/views/layouts/`, `src/views/pages/`, or `src/views/partials/`. Do not put a file directly in `src/views/` or in a subfolder of these folders (D-129, D-140).
-- Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers use the binding of a store. An authentication guard can also read a store (D-135). Get its stub with `store()` of `src/lib/durableObjects.js`, for example `store(env.ACCOUNTS_STORE)` (D-139).
+- Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers use the binding of a store. An authentication guard can also read a store (D-135). The table `NAMES` of `src/lib/durableObjects.js` is also an exception (D-139). Get the stub of a store with `store()` of the same file, for example `store(env.ACCOUNTS_STORE)`. For a store with one instance for each key, obey [Keys of read models and stores](#keys-of-read-models-and-stores) (D-137, D-139).
 - The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-121).
 - Put the Zeg middleware functions in `src/middleware/` (D-70).
 - If the project keeps no pair in `src/commands/` or `src/queries/`, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
@@ -196,7 +197,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - If ESLint reports an unused disable comment in `test/lint-fixtures/`, `eslint.config.js` permits too much, for example in a row of `LAYERS`. Ask the person. Do not delete the comment without an approved change of the code of the layer rules (D-129).
 - If ESLint reports an unused disable comment in another file of `test/`, delete the comment with an edit. Do not use `eslint --fix` for it (D-82).
 - Do not import a handler. In a controller or a reactor, dispatch its message with `command()` or `query()` (D-25, D-129).
-- Use a read-model binding only in a query handler and in a projection (D-21, D-23, D-124, D-129). ESLint reads these bindings from `wrangler.jsonc`.
+- Use a read-model binding only in a query handler and in a projection (D-21, D-23, D-124, D-129). The table `NAMES` of `src/lib/durableObjects.js` is the exception (D-139). ESLint reads these bindings from `wrangler.jsonc`.
 - Do not use the binding of the event store. Only durable-events uses it (D-54, D-129).
 - Use `env` only in the form `env.NAME`. Do not give `env` to a function or to a variable. Do not give `env` a new name in the import. Do not write `env[name]` (D-26, D-129). A read-model class is the exception: its constructor gives `env` to `super()` (D-129).
 - Do not use `env.valueOf()`. It returns the object with all bindings (D-26, D-129).
@@ -337,7 +338,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - In the authentication guard, refuse each request by default. Keep a list of the public routes (D-135).
 - In the option `before`, `request.params` is empty. Thus compare the method and the path of the request with the list (D-135).
 - If the path of a public route has no parameter, get this path for the list with `route()`, for example `route('sessions.store')`. Make this list in the function `authenticationGuard()`, not at the start of the module (D-135, D-141).
-- In the authentication guard, you can read `env` and call `fetch()`, for example for a secret or a session store (D-135). Get the stub of a store with `store()` (D-137, D-139).
+- In the authentication guard, you can read `env` and call `fetch()`, for example for a secret or a session store (D-135). Get the stub of a store with `store()`. If the store has one instance for each key, get the key from the request (D-137, D-139).
 - In the authentication guard, do not call `command()` or `query()`. Also do not use a read-model binding in it (D-25, D-135).
 - For a request that is not authenticated, throw an Error with a new error code. An example is `UNAUTHENTICATED` with status 401. Do the steps for a new error code in [Errors and log lines](#errors-and-log-lines) (D-41, D-135). RFC 9110 requires the header `WWW-Authenticate` in a 401 response.
 - If the project has a session cookie, the authentication guard first examines the header `Origin` (D-135, D-136):
@@ -383,7 +384,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - Do not call two methods of the aggregate in one chain. ESLint does not find this mistake (D-22, D-138).
 - In a command handler, import only one aggregate class. ESLint refuses a second import from `#/aggregates/` (D-22, D-129).
 - For `forget()`, see [Erase personal data](docs/recipes/erase-personal-data.md) (D-22).
-- If a store keeps personal data of an end user, delete this data in the command handler of the erasure. Do this before the call of `forget()` (D-73, D-137).
+- If a store keeps personal data of an end user, delete this data in the command handler of the erasure. Do this before the call of `forget()` (D-73, D-137). If the store has one instance for each key, also obey [Keys of read models and stores](#keys-of-read-models-and-stores).
 - Return nothing from a command handler (D-29).
 - To change a second aggregate, let a reactor dispatch a second command (D-22, D-24).
 - For an outside effect, write a command handler that uses no aggregate, as `SendWelcomeEmailHandler` does (D-22, D-58).
@@ -470,7 +471,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Give each RPC method a JSDoc `@param` and a JSDoc `@returns`. If the method returns nothing, write `@returns {void}` (D-66).
 - Give the rows of `sql.exec()` a type with a JSDoc `@type` cast (D-66).
 - Get a new stub for each call with `readModel()` of `src/lib/durableObjects.js`, for example `readModel(env.USERS_READ_MODEL)`. In `src/`, do not call `getByName()` in another file. ESLint refuses such a call. The row `stub helpers` of `LAYERS` permits it only in `src/lib/durableObjects.js` (D-62, D-129, D-139).
-- Give `readModel()` a name only for a read model with one instance for each key. An example is `readModel(env.WORKSPACES_READ_MODEL, ownerUlid)`. Each event of its projection and each query message must contain the key. Ask the person before you make this change. A person must run `replay()` to fill the new instances (D-91, D-139).
+- Give `readModel()` a key only for a read model with one instance for each key. An example is `readModel(env.WORKSPACES_READ_MODEL, { ownerUlid })`. Obey [Keys of read models and stores](#keys-of-read-models-and-stores) (D-139).
 - Write the migrations as one object literal in the call of `runMigrations()`, in the constructor (D-64). Do not make a migrations file.
 - Give each migration a descriptive snake_case name, for example `create_users` (D-64).
 - In the read-model test, keep the constant `migrationNames` with the name of each migration, in order. When you add a migration, add its name at the end (D-86).
@@ -478,6 +479,35 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - If a read model needs a new state of an aggregate, do the part [Add a column for a new state](docs/recipes/add-a-migration.md#add-a-column-for-a-new-state) of the recipe [Add a migration](docs/recipes/add-a-migration.md) (D-56, D-64).
 - If a read model gives the `ETag`, write the version of each event of the aggregate into it (D-73).
 - If an event changes no column of such a read model, write only its version, with the version guard (D-56, D-73).
+
+#### Keys of read models and stores
+
+By default, a read model and a store have one instance, `'global'` (D-62). The table `NAMES` of `src/lib/durableObjects.js` contains each read model and each store with one instance for each key. Write each entry in the array `ENTRIES` of this file. An entry contains the binding, and a function that makes the name of the instance from the key (D-139).
+
+These rules apply to read models and to stores (D-139):
+
+- To add an entry for a read model, do the part [Give a read model a key](docs/recipes/add-a-read-model-class.md#give-a-read-model-a-key) of the recipe [Add a read-model class](docs/recipes/add-a-read-model-class.md). For a store, make the entry in the same form.
+- As the second argument of `readModel()` and of `store()`, give an object with the key, for example `{ ownerUlid }`. Do not give a name.
+- Do not use the character `:` in a part of a name. This character joins the parts of a name.
+- Select a key with a value that never changes. If the value changes, the old row stays in the old instance.
+- `tsc` does not find a wrong key. Write a test that uses the key.
+- If two bindings have the same class, add an entry for each binding. `NAMES` compares the binding objects.
+- Do not give the result of `jurisdiction()` to `readModel()` or to `store()` together with a key. `jurisdiction()` returns a new object, and `NAMES` has no entry for it.
+
+These rules apply only to a read model (D-139):
+
+- Make sure that each event of the projection and each query message contains the key. If the key is the ULID of the aggregate, use `event.meta.aggregateUlid` in the projection.
+- If the projection has a method `forget()`, there are only two correct forms. The key is only the ULID of the aggregate that the project erases, or the read model has the instance `'global'`. The reason: `forget()` of a consumer gets only the ULID and the type of the aggregate. The events are erased already (D-73).
+- A new or changed entry moves the data to new instances. Ask the person before you make this change. Tell the person to run `replay()` to fill the new instances (D-73, D-91).
+- If the old data is personal, do not add or change the entry. The old instance keeps its data, and `forget()` does not find it. Make a new read-model class with a new binding, an entry, and a new projection. After `replay()`, use the new read model in the query handlers. Then remove the old class with the state `deleted` in `exports`. The recipe part gives the steps.
+
+These rules apply only to a store (D-137):
+
+- CAUTION: Do not add or change the entry of a store that has data in production. `replay()` cannot fill a store, because its data is not in an event. The old data stays in the old instance, and the new instances are empty.
+- Select the key of a store before the first deploy of the store to production.
+- Make sure that each command message that uses the store contains the key. In an authentication guard, get the key from the request (D-135).
+- If the store keeps personal data, use the ULID of the aggregate as the key. As an alternative, use a key that the state of the aggregate contains. Then the command handler of the erasure finds the instance.
+- In the command handler of the erasure, get such a key from the state of the aggregate, after `load()`. If the aggregate is forgotten, `load()` throws an error, and there is no state. Then do not call the store. Its data is deleted already (D-73).
 
 #### Middleware
 
@@ -581,7 +611,7 @@ Each recipe gives the steps and the code for one task (D-112). Each recipe is a 
 | Add a query. | [add-a-query.md](docs/recipes/add-a-query.md) |
 | Add an event. | [add-an-event.md](docs/recipes/add-an-event.md) |
 | Add a projection or a reactor. | [add-a-consumer.md](docs/recipes/add-a-consumer.md) |
-| Add a read-model class. | [add-a-read-model-class.md](docs/recipes/add-a-read-model-class.md) |
+| Add a read-model class. Also: give a read model a key. | [add-a-read-model-class.md](docs/recipes/add-a-read-model-class.md) |
 | Add a migration. Also: add a column for a new state. | [add-a-migration.md](docs/recipes/add-a-migration.md) |
 | Add an API route or a web route. Also: a route that makes a new aggregate. | [add-a-route.md](docs/recipes/add-a-route.md) |
 | Rename an event class, or change its fields. | [change-an-event.md](docs/recipes/change-an-event.md) |
@@ -609,6 +639,7 @@ The order is fixed. Each recipe needs the result of the recipes before it in the
 - In [Add an event](docs/recipes/add-an-event.md), do not do the step for the projection. [Add a column for a new state](docs/recipes/add-a-migration.md#add-a-column-for-a-new-state) at position 6 adds the case to the projection.
 - In [Add a command](docs/recipes/add-a-command.md) and in [Add a query](docs/recipes/add-a-query.md), do not do the step for the route. [Add a route](docs/recipes/add-a-route.md) at position 7 adds the two routes.
 - In [Add a route](docs/recipes/add-a-route.md), do not do step 3. The example of this order has no lookup by email address.
+- Do not do the part [Give a read model a key](docs/recipes/add-a-read-model-class.md#give-a-read-model-a-key). In this order, `WorkspacesReadModel` has the instance `'global'`.
 - Do not do the parts [Create an aggregate](docs/recipes/add-a-command.md#create-an-aggregate) and [Create an aggregate with a route](docs/recipes/add-a-route.md#create-an-aggregate-with-a-route). They show code that the kit has already.
 
 If you apply a recipe alone, do all its steps.
