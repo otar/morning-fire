@@ -2,6 +2,8 @@
 
 morning-fire is a starter kit for one Cloudflare Worker in JavaScript. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature (D-45). The section [API](#api) gives its routes.
 
+[morning-fire-todo](https://github.com/otar/morning-fire-todo) is a demo app of the kit: a todo app with HTML pages and a JSON API.
+
 The kit uses these libraries and tools (D-02):
 
 - Vite with `@cloudflare/vite-plugin`: the dev server and the build.
