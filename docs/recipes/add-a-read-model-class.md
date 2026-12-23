@@ -207,10 +207,10 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     });
     ```
 
-11. If the new read model needs the old events, tell the person to run `replay()` for the projection (D-73, D-91). `README.md` shows the admin calls.
-12. Add the class and its binding to the list of Durable Object classes in the section Architecture of `README.md` (D-110). If the section Staging environment of `README.md` shows the bindings, also add the binding there.
+11. If the new read model needs the old events, tell the person to run `replay()` for the projection (D-73, D-91). `docs/manual.md` shows the admin calls.
+12. Add the class and its binding to the list of Durable Object classes in the section Architecture of `docs/manual.md` (D-110). If the section Staging environment of `docs/manual.md` shows the bindings, also add the binding there.
 
-    `README.md`, section Architecture, at the end of the list of Durable Object classes:
+    `docs/manual.md`, section Architecture, at the end of the list of Durable Object classes:
 
     ```md
     - The read-model class `WorkspacesReadModel`, with the binding `WORKSPACES_READ_MODEL`.
@@ -340,13 +340,13 @@ Before you start, read [Keys of read models and stores](../../AGENTS.md#keys-of-
    const workspace = await stub.getWorkspaceOfOwner(ownerUlid);
    ```
 
-10. Change the item of the class in the section Architecture of `README.md` (D-110):
+10. Change the item of the class in the section Architecture of `docs/manual.md` (D-110):
 
     ```md
     - The read-model class `WorkspacesReadModel`, with the binding `WORKSPACES_READ_MODEL`. Each owner has one instance (D-139).
     ```
 
-11. If the project deployed the read model before, tell the person to run `replay()` for the projection after the deploy (D-73, D-91). `README.md` shows the admin calls.
+11. If the project deployed the read model before, tell the person to run `replay()` for the projection after the deploy (D-73, D-91). `docs/manual.md` shows the admin calls.
 12. Run `npm run fix` (D-82).
 13. Run `npm run check`.
 

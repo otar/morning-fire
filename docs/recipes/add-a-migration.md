@@ -349,9 +349,9 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
    expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null });
    ```
 
-9. Change the response bodies in the sections API, Quick start, and Architecture of `README.md` (D-110).
+9. Change the response bodies in the sections API and Architecture of `docs/manual.md`, and in the section Quick start of `README.md` (D-110).
 
-   `README.md`, section API, the row of `GET /api/users/:ulid` in the table:
+   `docs/manual.md`, section API, the row of `GET /api/users/:ulid` in the table:
 
    ```md
    | `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email, name }` |
@@ -363,13 +363,13 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
    - `GET /api/users/:ulid` and `GET /api/users`: `name` is `null` if the user has no name.
    ```
 
-   `README.md`, section Quick start, the last sentence of step 6:
+   `README.md`, section Quick start, the response of the last `curl` command:
 
-   ```md
-   The response gets status 200 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com","name":null}`.
+   ```sh
+   # {"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"countess@example.com","name":null}
    ```
 
-   `README.md`, section Architecture, the last line of the flow `GET /api/users/:ulid`:
+   `docs/manual.md`, section Architecture, the last line of the flow `GET /api/users/:ulid`:
 
    ```text
      -> 200 { "ulid": "...", "email": "...", "name": "..." }

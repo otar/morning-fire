@@ -244,7 +244,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    });
    ```
 
-9. If `src/index.js` has `scheduled()`, do not do this step. Else add the cron trigger and `scheduled()` again (D-79). Also add the text about the cron trigger in `README.md` again (D-110). The code of `wrangler.jsonc`, `src/index.js`, and `README.md` in this step is a copy of the kit code (D-79). Then add a cron test (D-86). This test is not the cron test of the kit. It only calls `scheduled()` and expects no stopped deliveries (D-79).
+9. If `src/index.js` has `scheduled()`, do not do this step. Else add the cron trigger and `scheduled()` again (D-79). Also add the text about the cron trigger in `docs/manual.md` again (D-110). The code of `wrangler.jsonc`, `src/index.js`, and `docs/manual.md` in this step is a copy of the kit code (D-79). Then add a cron test (D-86). This test is not the cron test of the kit. It only calls `scheduled()` and expects no stopped deliveries (D-79).
 
    `wrangler.jsonc`, before the block `durable_objects`:
 
@@ -320,7 +320,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    });
    ```
 
-   `README.md`, section Architecture, after the list of Durable Object classes:
+   `docs/manual.md`, section Architecture, after the list of Durable Object classes:
 
    ```md
    A cron trigger calls `scheduled()` every 5 minutes. `scheduled()` calls `redeliver()` for the stopped deliveries. If `stats()` shows stopped deliveries, `scheduled()` writes a warning (D-79).
@@ -350,9 +350,9 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    for example `exports`, `triggers`, and `observability`.
    ```
 
-10. If the section Architecture of `README.md` shows the event of the consumer, add the consumer to the flow (D-110). Do not change the flow in [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. It shows the example as a pattern (D-116).
+10. If the section Architecture of `docs/manual.md` shows the event of the consumer, add the consumer to the flow (D-110). Do not change the flow in [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. It shows the example as a pattern (D-116).
 
-    `README.md`, section Architecture, in the flow `POST /api/users`, after the last line of a consumer:
+    `docs/manual.md`, section Architecture, in the flow `POST /api/users`, after the last line of a consumer:
 
     ```text
                 reactors/WorkspaceReactor     -> command(new OpenWorkspace({ ... }))

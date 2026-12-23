@@ -40,7 +40,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
    }
    ```
 
-9. Search `src/`, `test/`, `README.md`, and `docs/decisions.md` for the old class name, for example with `grep -rn --exclude-dir=lint-fixtures UserNameChanged src test README.md docs/decisions.md`. Change each place that you find, also in the comments. In these places, keep the old name only in `static formerNames`. Do not change the recipe files in `docs/recipes/` (D-116). Do not change the self-test files in `test/lint-fixtures/` (D-129).
+9. Search `src/`, `test/`, `README.md`, `docs/manual.md`, and `docs/decisions.md` for the old class name, for example with `grep -rn --exclude-dir=lint-fixtures UserNameChanged src test README.md docs/manual.md docs/decisions.md`. Change each place that you find, also in the comments. In these places, keep the old name only in `static formerNames`. Do not change the recipe files in `docs/recipes/` (D-116). Do not change the self-test files in `test/lint-fixtures/` (D-129).
 10. If the event gets a new field, give the field in each place that makes the event:
     - the aggregate method
     - each test that calls the constructor.

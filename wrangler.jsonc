@@ -1,11 +1,11 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // The name of the Worker. README.md gives the steps to rename a project (D-06).
+  // The name of the Worker. docs/manual.md gives the steps to rename a project (D-06).
   "name": "morning-fire",
   "main": "src/index.js",
   // The newest date that durable-events tested. For this date, nodejs_compat is on by default (D-75).
   "compatibility_date": "2026-11-01",
-  // Workers Logs is on. Traces stay off. README.md shows how to enable traces (D-77).
+  // Workers Logs is on. Traces stay off. docs/manual.md shows how to enable traces (D-77).
   "observability": {
     "enabled": true,
   },
