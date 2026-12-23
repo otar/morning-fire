@@ -383,12 +383,12 @@ const READ_MODEL_SYNTAX = [
 // The person decides each change of the code of the layer rules (D-129). This code is the table
 // LAYERS, each constant that a row uses, and each function and each block that makes the layer
 // rules. A new error code in BASE_SYNTAX is the exception (D-41). The kit has no row for the
-// authentication guard and no row for the admin controllers. AGENTS.md and README.md give these
-// rows (D-135). Revision 11 added the rows store, stub helpers, and view, the selector getByName,
-// and NO_HTML_SYNTAX (D-137, D-139, D-140). Revision 12 added ROUTES_SYNTAX, and the import of
-// src/lib/routes.js in the rows API routes, web routes, and view (D-141). Revision 13 changed
-// ROUTES_SYNTAX from routePath() to named() (D-141). Revision 15 changed the row stub helpers for
-// the table NAMES (D-139).
+// authentication guard and no row for the admin controllers. AGENTS.md and docs/manual.md give
+// these rows (D-135). Revision 11 added the rows store, stub helpers, and view, the selector
+// getByName, and NO_HTML_SYNTAX (D-137, D-139, D-140). Revision 12 added ROUTES_SYNTAX, and the
+// import of src/lib/routes.js in the rows API routes, web routes, and view (D-141). Revision 13
+// changed ROUTES_SYNTAX from routePath() to named() (D-141). Revision 15 changed the row stub
+// helpers for the table NAMES (D-139).
 const LAYERS = [
   // The Worker entry exports each Durable Object class: the read-model classes and the stores
   // (D-61, D-137).

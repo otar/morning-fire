@@ -113,16 +113,14 @@ A project removes the example before it adds its own features. The example is th
 12. Keep at least one test file (D-85). Without a test file, `vitest run` prints "No test files found, exiting with code 1", and the check script fails.
 13. Keep `test/http/router.test.js`, `test/lib/durableObjects.test.js`, `test/lib/html.test.js`, `test/lib/routes.test.js`, and `test/views/layouts/app.test.js`. They do a test of `src/http/router.js`, of `src/lib/durableObjects.js`, of `src/lib/html.js`, of `src/lib/routes.js`, and of `src/views/layouts/app.js`. They do not use the example (D-86). Also keep `test/consumers/reactors.test.js`. Without reactors, it passes (D-59, D-88).
 14. In the first paragraph of `public/index.html`, remove the sentence `The example also has a web page.` (D-78).
-15. Change each place of `README.md` that names a removed file, folder, class, binding, controller, or route (D-110, D-116). The route name `users.show` is also such a name (D-141). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
-    - the introduction
-    - the sections Quick start, Architecture, Folder layout, and API
+15. Change each place of `docs/manual.md` that names a removed file, folder, class, binding, controller, or route (D-110, D-116). The route name `users.show` is also such a name (D-141). If step 5 removed `scheduled()`, also change each place that names `scheduled()`. These places are in:
+    - the sections Architecture, Folder layout, and API
     - the sections Admin calls, Enable traces, and Staging environment.
 
-    If the project has a file, folder, class, binding, controller, or route of the same kind, use its name. Else remove the name. If the text has no meaning without the name, remove its sentence, list item, table row, or step. In the section Quick start, this removes steps 4 to 7, and the last sentence of the paragraph after them. In the section API, this removes the sentence that names the routes `POST /api/users` and `PUT /api/users/:ulid/email` in the item about the two meanings of status 202.
+    If the project has a file, folder, class, binding, controller, or route of the same kind, use its name. Else remove the name. If the text has no meaning without the name, remove its sentence, list item, table row, or step. In the section API, this removes the sentence that names the routes `POST /api/users` and `PUT /api/users/:ulid/email` in the item about the two meanings of status 202.
 
     Some places describe the example, but do not name a removed file, folder, class, binding, controller, or route. Change these places (D-110, D-116):
 
-    - In the introduction, remove the words `the example, ` and the sentence `The example is the users feature (D-45).` Replace the sentence `The section [API](#api) gives its routes.` with `The section [API](#api) gives the routes.`
     - In the section Architecture, replace the flow of the example with the flow of a route of the project. If the project has no route, remove the flow and the sentence before it.
     - In the section Architecture, replace the code `await user.changeEmail(email).save();` with the same code of an aggregate of the project. If the project has no aggregate, remove the code and the words `, for example` before it.
     - If step 5 removed the cron trigger, remove the words ` or the cron trigger` in the section Architecture. In the section Staging environment, at the end of step 1, replace `` `exports`, `triggers`, and `observability` `` with `` `exports` and `observability` ``.
@@ -132,11 +130,20 @@ A project removes the example before it adds its own features. The example is th
 
     Keep the other text. Examples are the items about a path ULID, about a consumer error, and about the two headers of an HTML page in the section API. This text is true for each project.
 
-16. In a code block of `README.md`, replace each removed class with a class of the same kind from the project. If the project has no class of that kind, remove the lines that use the removed class. Then remove each line that makes a value that only the removed lines use. An example is `const userUlid = ...` in the code block of `redeliver()`. If the `if` block of `skip()` then contains only a comment, remove the `if` block.
-17. If the API table of `README.md` has no rows, keep its header row.
-18. Do not change the section [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. Do not change the recipe files in `docs/recipes/`. The flow and the recipes show the example as a pattern (D-116).
-19. Run `npm run fix` (D-82).
-20. Run `npm run check`.
+16. In a code block of `docs/manual.md`, replace each removed class with a class of the same kind from the project. If the project has no class of that kind, remove the lines that use the removed class. Then remove each line that makes a value that only the removed lines use. An example is `const userUlid = ...` in the code block of `redeliver()`. If the `if` block of `skip()` then contains only a comment, remove the `if` block.
+17. If the API table of `docs/manual.md` has no rows, keep its header row.
+18. In `README.md`, replace the code of the example with code of the project (D-110, D-116). If the project has no code of the same kind, do these changes:
+
+    - In the pitch, remove the code block. Also remove the sentence before it and the paragraph after it.
+    - In the pitch, remove the words `a JSON API, an HTML page, ` and `SQL migrations, `.
+    - In the section Quick start, remove the text after the sentence `The app now runs on ...`.
+    - Remove the section "One feature, start to finish".
+    - In the section "Before you go to production", remove the sentence `The example already stores email addresses.`
+    - In the section "Learn more", remove the link to this recipe.
+
+19. Do not change the section [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. Do not change the recipe files in `docs/recipes/`. The flow and the recipes show the example as a pattern (D-116).
+20. Run `npm run fix` (D-82).
+21. Run `npm run check`.
 
 After this recipe, the check script runs six test files: `test/consumers/reactors.test.js`, `test/http/router.test.js`, `test/lib/durableObjects.test.js`, `test/lib/html.test.js`, `test/lib/routes.test.js`, and `test/views/layouts/app.test.js`. To add the first feature, do the recipes [Add an event](add-an-event.md), [Add a command](add-a-command.md), and [Add a route](add-a-route.md). These recipes change the aggregate `UserAggregateRoot` of the example. For the first aggregate of the project, use the full files of [Add a consumer](add-a-consumer.md). These files are `WorkspaceAggregateRoot` in step 3 and its test in step 7. For a command and a route that make a new aggregate, use [Create an aggregate](add-a-command.md#create-an-aggregate) and [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route).
 
@@ -210,9 +217,9 @@ After the block of `webRouter`:
 webRoutes(webRouter);
 ```
 
-When the project makes `src/http/routes/` again, add the text of the kit about the routes and the controllers to `README.md` again (D-110). Give only the files and the folders that the project has.
+When the project makes `src/http/routes/` again, add the text of the kit about the routes and the controllers to `docs/manual.md` again (D-110). Give only the files and the folders that the project has.
 
-`README.md`, section Architecture, at the end of the item that starts with `A route is an HTTP method`:
+`docs/manual.md`, section Architecture, at the end of the item that starts with `A route is an HTTP method`:
 
 ```md
 `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
@@ -231,7 +238,7 @@ In the section Folder layout, after the line of `router.js`:
     controllers/      api/ and web/: the controllers of each aggregate type
 ```
 
-When the project gets the first route, add a flow of this route to the section Architecture of `README.md` (D-110). Put the flow after the list of the files in `src/views/`, before the paragraph that starts with `Each method that a command handler calls returns the aggregate`. Put this sentence before the flow:
+When the project gets the first route, add a flow of this route to the section Architecture of `docs/manual.md` (D-110). Put the flow after the list of the files in `src/views/`, before the paragraph that starts with `Each method that a command handler calls returns the aggregate`. Put this sentence before the flow:
 
 ```md
 The flow of a request in the project (D-27):

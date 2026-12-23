@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Morning Fire: a flame in front of a rising sun">
+  <path fill="#fbbf24" d="M14 86a50 50 0 0 1 100 0Z" />
+  <path fill="#ea580c" d="M66 8c3 17 27 29 27 54 0 10-4 18-10 24H45c-6-6-10-14-10-23 0-13 8-21 13-31 3 8 6 11 11 12 3-13 1-25 7-36Z" />
+  <path fill="#fef3c7" d="M66 51c2 9 13 13 13 25 0 4-1 7-3 10H52c-2-3-3-6-3-10 0-9 13-14 17-25Z" />
+  <rect x="6" y="93" width="116" height="10" rx="5" fill="#ea580c" />
+  <rect x="32" y="110" width="64" height="10" rx="5" fill="#fbbf24" />
+</svg>

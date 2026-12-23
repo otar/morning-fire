@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file is for coding agents (D-111). `README.md` is for people (D-110). `CLAUDE.md` imports this file for Claude Code (D-115). The recipes are files in `docs/recipes/`. The section [Recipes](#recipes) gives a table of them (D-111).
+This file is for coding agents (D-111). `README.md` and `docs/manual.md` are for people (D-110). `CLAUDE.md` imports this file for Claude Code (D-115). The recipes are files in `docs/recipes/`. The section [Recipes](#recipes) gives a table of them (D-111).
 
 ## Read first
 
@@ -28,7 +28,8 @@ The check script runs ESLint, the format check, `wrangler types --check`, `tsc -
 - To change a decision, change `docs/decisions.md` first. Then change the documents and the code that refer to it.
 - In a project, `docs/decisions.md` records the kit (D-116). Change it only to add or change a rule, for example for a new error code (D-41, D-43).
 - The rules of this file, the recipes in `docs/recipes/`, and the flow in [Jobs of the libraries](#jobs-of-the-libraries) use the names of the example as patterns. When the project changes or removes the example, do not change these names (D-116).
-- `README.md` describes the project. After each change, make sure that `README.md` agrees with the code (D-110, D-116).
+- `README.md` and `docs/manual.md` describe the project. After each change, make sure that the two files agree with the code (D-110, D-116).
+- `README.md` contains short copies of the code of the example. If you change this code in `src/` or in `test/`, also change the copy (D-110).
 
 This file uses the terms of `docs/decisions.md`, section Terms. Each item has one name:
 
@@ -70,7 +71,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 | `dev` | `vite dev` | Starts the dev server (D-118). |
 | `build` | `vite build` | Builds the Worker into `dist/`. The build does not minify, and it keeps the class names (D-76). |
 | `preview` | `vite preview` | Runs the build output locally. Run `npm run build` first. |
-| `deploy` | `vite build && wrangler deploy` | Builds and deploys the Worker. The deploy is a task for people. `README.md` gives the steps (D-04, D-91). |
+| `deploy` | `vite build && wrangler deploy` | Builds and deploys the Worker. The deploy is a task for people. `docs/manual.md` gives the steps (D-04, D-91). |
 | `test` | `vitest run` | Runs the tests in workerd (D-85). |
 | `test:watch` | `vitest` | Runs the tests in workerd, and runs them again after each change of a file (D-82, D-85). In CI or without a terminal, Vitest runs the tests one time. Vitest also runs them one time for a coding agent that sets a known variable, for example `CLAUDECODE` or `AI_AGENT`. Else the script runs until you stop it. |
 | `coverage` | `vitest run --coverage` | Writes a coverage report with Istanbul. The check script does not run it (D-87). |
@@ -85,7 +86,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 
 - After you write or change files, run `npm run fix` (D-82, D-83, D-119).
 - `npm run fix` also writes `worker-configuration.d.ts` again. This step is necessary after a change of `wrangler.jsonc` and after an update of `wrangler` (D-81).
-- Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file (D-93). If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is usually the cause. Then obey the section Secrets of `README.md` (D-81, D-93).
+- Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` or `.env` file (D-93). If `npm run fix` changes `worker-configuration.d.ts`, but `wrangler.jsonc` and the version of `wrangler` did not change, such a file is usually the cause. Then obey the section Secrets of `docs/manual.md` (D-81, D-93).
 - To run one test file, give its path to Vitest, for example `npx vitest run test/aggregates/UserAggregateRoot.test.js`.
 
 #### The dev server and vite preview
@@ -256,7 +257,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - After a `ConsumerError` of a command, the API router returns status 202 with the body `{ ulid }`. The web router returns an HTML page with status 202 (D-44). Do not catch a `ConsumerError` in a controller of a route for end users.
 - The body of the 202 response of an API route is always `{ ulid }`. If the 201 body of a create route has more fields, the 202 body does not have these fields (D-44).
 - An admin call in a controller needs a row for the file `src/http/controllers/api/admin.js` in `LAYERS`. Ask the person (D-129, D-135).
-- After the person approves the row, do the steps of the section "Admin calls" of `README.md` (D-04, D-73). These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
+- After the person approves the row, do the steps of the section "Admin calls" of `docs/manual.md` (D-04, D-73). These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
 - Do not run an admin call against a deployed Worker, for example in production or in staging. This run is a task for people (D-04, D-73). In `vite dev` and in the tests, you can run an admin call.
 - In an admin controller, catch the `ConsumerError` (D-44). Write the errors of the admin call to the log. For a `ConsumerError`, write `error.toJSON()` (D-72). Then return your own response (D-44).
 - Give each controller its own zod schema for the body and for the query string. Write the `z.object()` inline, in the controller function. In the `z.object()`, use the zod functions directly, for example `z.email()`. The kit has no shared zod schemas (D-30).
@@ -301,7 +302,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - A `ConsumerError` is the exception. `toProblem()` returns status 202 with the body `{ ulid }`, and `toErrorPage()` returns an HTML page with status 202 (D-44).
 - If you add an error code, add a case for it to the `switch` of `describeError()` in `src/http/router.js` (D-43). If `TITLES` in the same file has no entry for its status, add the status and its HTTP status text. Then the problem response and the error page get the status.
 - If you add an error code, add it to D-41 and to the table of D-43 in `docs/decisions.md` (D-41, D-43).
-- If you add an error code, add it to the table of the section "Status of each error" of `README.md` (D-110).
+- If you add an error code, add it to the table of the section "Status of each error" of `docs/manual.md` (D-110).
 - If you add an error code, add its test to `test/http/router.test.js` (D-86).
 - If you add an error code, add it to the list of error codes in `eslint.config.js` (D-41, D-84). Else ESLint refuses the error code. The list is in the third selector of the constant `BASE_SYNTAX` in `eslint.config.js`.
 - Do not add a branch for `SyntaxError` to `describeError()` (D-37).
@@ -513,10 +514,10 @@ These rules apply only to a store (D-137):
 
 #### Static assets
 
-- If you add, change, or remove a route, change the section API of `README.md` (D-110). Obey this rule for an API route and for a web route (D-45).
-- If a route changes the body of a response that exists, change the column Success of that route (D-110). This column is in the section API of `README.md`.
-- If a change makes a request or a response in `README.md` false, change it. Examples are in the sections Quick start and Architecture (D-110, D-116).
-- Do not add a table of the routes to `public/index.html`. The section API of `README.md` is the only table of the routes in the documents (D-78).
+- If you add, change, or remove a route, change the section API of `docs/manual.md` (D-110). Obey this rule for an API route and for a web route (D-45).
+- If a route changes the body of a response that exists, change the column Success of that route (D-110). This column is in the section API of `docs/manual.md`.
+- If a change makes a request or a response in `README.md` or in `docs/manual.md` false, change it. Examples are in the section Quick start of `README.md` and in the section Architecture of `docs/manual.md` (D-110, D-116).
+- Do not add a table of the routes to `public/index.html`. The section API of `docs/manual.md` is the only table of the routes in the documents (D-78).
 
 #### Tests
 
@@ -579,7 +580,8 @@ These rules apply only to a store (D-137):
 - Do not run `eslint --fix` without the option `--fix-type problem,suggestion,layout`. Without this option, ESLint deletes each unused disable comment. Thus it hides a rule that permits too much. Use `npm run fix` (D-82, D-129).
 - Use the Prettier layout of `.prettierrc.json`: a line width of 100, single quotes, and trailing commas (D-83).
 - Accept the layout that Prettier gives to a template with the tag `html` (D-128).
-- Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117). The section "Why Morning Fire?" of `README.md` is the exception. Do not rewrite it (D-117).
+- Write the code comments and the documents in ASD-STE100 Simplified Technical English (D-117). `README.md` is the exception. Write it in short, simple English that is easy to read, without D-IDs (D-110, D-117).
+- Do not rewrite the section "Why Morning Fire?" of `README.md` (D-117).
 - In a code comment, give the D-ID of the rule that the code obeys (D-117).
 
 #### Deploys
@@ -595,7 +597,7 @@ These rules apply only to a store (D-137):
 
 - Give each dependency an exact version, without `^` or `~` (D-12).
 - Get the three libraries only as git dependencies with a full commit SHA (D-10).
-- To update a dependency, obey the steps in `README.md`, section "Update a dependency" (D-17).
+- To update a dependency, obey the steps in `docs/manual.md`, section "Update a dependency" (D-17).
 - Change `package-lock.json` only with npm 10, for example `npx npm@10 install`. Then `npm ci` works with npm 10 and with npm 11 (D-12).
 
 ## Recipes
@@ -641,7 +643,7 @@ If you apply a recipe alone, do all its steps.
 
 ## Rules for both groups
 
-These rules are for coding agents and for people (D-04). `README.md` links to this section and to the two recipes that it names.
+These rules are for coding agents and for people (D-04). `docs/manual.md` links to this section and to the two recipes that it names.
 
 #### Event store instances
 

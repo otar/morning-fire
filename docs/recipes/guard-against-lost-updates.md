@@ -50,11 +50,11 @@ This recipe needs the result of all recipes before it in the order list. If the 
      "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE|PRECONDITION_FAILED|PRECONDITION_REQUIRED)$/])",
    ```
 
-2. Add the two error codes to `docs/decisions.md` and to `README.md` (D-41, D-43, D-110):
+2. Add the two error codes to `docs/decisions.md` and to `docs/manual.md` (D-41, D-43, D-110):
    - In the first sentence of D-41 of `docs/decisions.md`, change the number of error codes from two to four. Also add the two new error codes to this sentence. Add the two items below after the item of `DOMAIN_RULE`, with the same indentation.
    - In the table of D-43 of `docs/decisions.md`, add the row of `PRECONDITION_FAILED` after the row of `ConcurrencyError`. Add the row of `PRECONDITION_REQUIRED` after the row of `PAYLOAD_TOO_LARGE`. Then the rows stay in the order of the status.
-   - In the table of the section "Status of each error" of `README.md`, add the two rows in the same places.
-   - Some other sentences give the number or the names of the error codes of the kit. To find them, search `docs/decisions.md` and `README.md` for `DOMAIN_RULE` and for `two error codes`. These sentences are in the term "Error code", in D-41, and in D-43 of `docs/decisions.md`, and in the list below the table of `README.md`. Change each of these sentences, so that it agrees with the four error codes. One of these sentences, in D-41, also gives the statuses 404 and 409. Add the statuses 412 and 428 to this sentence.
+   - In the table of the section "Status of each error" of `docs/manual.md`, add the two rows in the same places.
+   - Some other sentences give the number or the names of the error codes of the kit. To find them, search `docs/decisions.md` and `docs/manual.md` for `DOMAIN_RULE` and for `two error codes`. These sentences are in the term "Error code", in D-41, and in D-43 of `docs/decisions.md`, and in the list below the table of `docs/manual.md`. Change each of these sentences, so that it agrees with the four error codes. One of these sentences, in D-41, also gives the statuses 404 and 409. Add the statuses 412 and 428 to this sentence.
    - Run `npm run fix`. Prettier aligns the columns of the tables.
    - Do not change the other decisions, for example the route table of D-45. Do not change the section History. `docs/decisions.md` records the kit (D-116).
 
@@ -372,9 +372,9 @@ This recipe needs the result of all recipes before it in the order list. If the 
     expect(user).toEqual({ ulid: aggregateUlid, email: 'b@example.com', name: null, version: 2 });
     ```
 
-13. Describe the `ETag` and `If-Match` headers in the section API of `README.md` (D-110).
+13. Describe the `ETag` and `If-Match` headers in the section API of `docs/manual.md` (D-110).
 
-    `README.md`, section API, the two rows in the table:
+    `docs/manual.md`, section API, the two rows in the table:
 
     ```md
     | `PUT /api/users/:ulid/email` | path `ulid`, body `{ email }`, header `If-Match` | `ChangeUserEmail` | 204 |
@@ -390,32 +390,22 @@ This recipe needs the result of all recipes before it in the order list. If the 
     - `PUT /api/users/:ulid/email`: the request must have the header `If-Match` with the `ETag` of `GET /api/users/:ulid` (D-73). Without `If-Match`, the response gets status 428, also if the body or the ULID in the path is not valid. If another request changed the user after the read, the response gets status 412. An `If-Match` header that is not a version, for example `If-Match: bad`, also gets status 412. The response has no `ETag`. Thus read the user again before the next change.
     ```
 
-    `README.md`, section Architecture, the last line of the flow `GET /api/users/:ulid`:
+    `docs/manual.md`, section Architecture, the last line of the flow `GET /api/users/:ulid`:
 
     ```text
       -> 200 { "ulid": "...", "email": "...", "name": "..." }, header ETag: "<version>"
     ```
 
-    `README.md`, section Quick start, step 5. A new user has the version 1. Thus its `ETag` is `"1"`:
+    `README.md`, section Quick start, the `curl` command that changes the email address. A new user has the version 1. Thus its `ETag` is `"1"`:
 
-    ````md
-    5. Change the email address of the user. The header `If-Match` contains the `ETag` of the user (D-73):
-
-       ```sh
-       curl -i -X PUT http://localhost:5173/api/users/01KBY8Z3J5R7T9VWXYZ0123456/email \
-         -H 'content-type: application/json' \
-         -H 'If-Match: "1"' \
-         -d '{"email":"b@example.com"}'
-       ```
-
-       The response gets status 204 and has no body.
-    ````
-
-    `README.md`, section Quick start, the last sentence of step 6:
-
-    ```md
-    The response gets status 200, the header `ETag: "2"`, and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com","name":null}`.
+    ```sh
+    curl -X PUT http://localhost:5173/api/users/$ID/email \
+      -H 'content-type: application/json' \
+      -H 'If-Match: "1"' \
+      -d '{"email":"countess@example.com"}'
     ```
+
+    `README.md`, section "One feature, start to finish": change the code of the command handler and of the controller, so that it agrees with the new code (D-110).
 
 14. Run `npm run fix` (D-82).
 15. Run `npm run check`.

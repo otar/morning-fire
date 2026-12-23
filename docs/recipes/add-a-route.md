@@ -157,7 +157,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    }
    ```
 
-   Change the row of `GET /api/users` in the section API of `README.md` (D-110):
+   Change the row of `GET /api/users` in the section API of `docs/manual.md` (D-110):
 
    ```md
    | `GET /api/users` | query `limit`, `after`, `email?` | `ListUsers` or `ListUsersByEmail` | 200 `{ users, next }` |
@@ -223,7 +223,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    router.get(named('api.users.workspace', '/users/:ulid/workspace'), getWorkspaceController);
    ```
 
-5. Add a row for the route to the table of the section API of `README.md` (D-110). The columns are Route, Input, Message, and Success. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
+5. Add a row for the route to the table of the section API of `docs/manual.md` (D-110). The columns are Route, Input, Message, and Success. Put the row of `PUT /api/users/:ulid/name` after the row of `PUT /api/users/:ulid/email`. Put the row of `GET /api/users/:ulid/workspace` after the last row of an API route:
 
    ```md
    | `PUT /api/users/:ulid/name` | path `ulid`, body `{ name }` | `ChangeUserName` | 204 |
@@ -233,7 +233,7 @@ A route is an HTTP method and a path, and the controller that itty-router calls 
    | `GET /api/users/:ulid/workspace` | path `ulid` | `GetWorkspace` | 200 `{ ulid, ownerUlid }` |
    ```
 
-6. If a route changes the body of a response that exists, change the column Success of that route in the section API of `README.md` (D-110). Also change the responses of the route in the sections Quick start and Architecture of `README.md`.
+6. If a route changes the body of a response that exists, change the column Success of that route in the section API of `docs/manual.md` (D-110). Also change the responses of the route in the section Architecture of `docs/manual.md` and in the section Quick start of `README.md`.
 7. Add route tests with `exports.default.fetch()` (D-86). Do a test of the success. If the route has a body or a query string, do a test of the status 400. If the route has a path ULID, do a test of the status 404 for an unknown aggregate. Also do a test of the status 404 for a path ULID that is not valid (D-35). If the route has a body, send a body that is valid in the two tests of the status 404. A body that is not valid gets status 400 before the handler loads the aggregate (D-35). Give the test file the name of the controller file, for example `test/http/controllers/api/workspaces.test.js` for `src/http/controllers/api/workspaces.js` (D-88).
 
    Register each user with the function `register()` of the test file. It returns the ULID that the controller made (D-34). If the test file has no function `register()`, add this function after the function `api()`:
@@ -350,7 +350,7 @@ A create controller makes the ULID of the new aggregate with `ulid()` of durable
    router.post(named('api.users.store', '/users'), registerUserController);
    ```
 
-3. Add the route to the table of the section API of `README.md`. Do step 5 of [Add a route](#add-a-route) (D-110).
+3. Add the route to the table of the section API of `docs/manual.md`. Do step 5 of [Add a route](#add-a-route) (D-110).
 4. Add the route tests (D-86). Register an aggregate and read it. Send two requests with the same data. Make sure that each response contains a new ULID (D-34, D-36). Also send a body that is not valid and a body that is not JSON.
 
    `test/http/controllers/api/users.test.js`:
@@ -484,7 +484,7 @@ A web route has a path outside `/api`. Its controller returns an HTML page, or a
 
    If the project has no file `src/http/routes/web.js`, first make it. The end of [Remove the example](remove-the-example.md) gives its code. In that code, do not use the controller and the route of the example. Add the import and the route of your controller as this step shows.
 
-5. Add a row for the route to the table of the section API of `README.md` (D-110). The row of `GET /users/:ulid` is the example.
+5. Add a row for the route to the table of the section API of `docs/manual.md` (D-110). The row of `GET /users/:ulid` is the example.
 6. Add the route tests in `test/http/controllers/web/`, for example `test/http/controllers/web/users.test.js` (D-86, D-88). Send each request with `exports.default.fetch()`, without `/api` in the path. Do the tests of step 7 of [Add a route](#add-a-route). Make sure that each response has the correct status. Make sure that each HTML page and each error page has the content type `text/html; charset=utf-8`. For an error, make sure that the page contains the status, for example `<h1>404 Not Found</h1>` (D-42). Do not compare markup across two lines (D-128). Also make sure that the page and the error page have the two headers of `htmlPage()` (D-86, D-128).
 
    `test/http/controllers/web/users.test.js`, the constant of the policy, before `describe()`:

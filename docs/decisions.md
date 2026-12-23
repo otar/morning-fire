@@ -2,7 +2,7 @@
 
 This file lists the decisions for morning-fire, a starter kit for Cloudflare Workers in JavaScript. Each decision has an ID. The later documents and the code comments refer to these IDs.
 
-The owner made the decisions in thirty-two rounds of questions from 2026-12-05 to 2026-12-22. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`. Round 30 selected one table for the names of the instances, and answered its open points. Round 31 corrected the JSDoc type of this table. Round 32 selected the update of durable-events without `forget()`, and answered its open points.
+The owner made the decisions in thirty-three rounds of questions from 2026-12-05 to 2026-12-23. Round 7 answered the open points of the review of revision 1. Round 8 answered the open points of the phase 2 reviews. Round 9 selected the way of the test deploy. Round 10 answered the open points of the phase 3 reviews. Round 11 answered the open points of the correction of `AGENTS.md`. Round 12 answered the open points of the recipe tests and of the reviews of revision 4. Round 13 answered the open points of the second recipe tests and reviews. Round 14 answered the open points of the third recipe tests and reviews. Round 15 answered the open points of D-11 after the CI run of the pull request. Round 16 answered the open points of the change of the files in `src/http/`, of the aggregate methods, and of the consumer folders. Round 17 answered the open points of the import aliases, of the helper files, of the HTML pages, and of the migrations. Round 18 answered the open points of the single import alias `#/`. Round 19 selected five changes that make the kit simpler and faster to work in, and answered their open points. Round 20 selected the checks of the layers, and answered their open points. Round 21 answered the open points of the review of these checks. Round 22 answered the open points of the final review of these checks. Round 23 answered the open points of the verification of the answers of round 22. Round 24 answered the open points of the review of the changes of round 23. Round 25 selected the generic patterns of the project morning-fire-todo, and answered their open points. Round 26 answered the open points of the review of revision 11. Round 27 selected the names of the routes, and answered their open points. Round 28 selected one declaration for each route. Round 29 answered the open points of the section "Why Morning Fire?" of `README.md`. Round 30 selected one table for the names of the instances, and answered its open points. Round 31 corrected the JSDoc type of this table. Round 32 selected the update of durable-events without `forget()`, and answered its open points. Round 33 selected a short `README.md` and a separate manual.
 
 Some decisions come from the proposal table of the brainstorm, and the owner did not reject them. Some decisions add an exact detail to an answer of the owner. Some decisions come from the documentation of a library, or from a choice of phase 2. These decisions have the mark **(detail)**. In a decision, the mark applies to the text after it.
 
@@ -57,7 +57,7 @@ To change a decision, change this file first. Then change the documents and the 
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
 - **Admin controller:** a controller in the file `src/http/controllers/api/admin.js` that contains an admin call. It makes no message. The kit has no admin controller (D-05, D-129).
-- **Recipe:** a section of `README.md`, or a file in `docs/recipes/`, that gives the steps or the code for one task. This is not the Zeg term "recipe".
+- **Recipe:** a section of `docs/manual.md`, or a file in `docs/recipes/`, that gives the steps or the code for one task. This is not the Zeg term "recipe".
 - **Script:** an npm script in `package.json`, for example `check`. The word "command" alone means only a Zeg command. "Shell command" is a separate term.
 - **Shell command:** a command line that is not an npm script, for example `npx wrangler types`.
 - **Check script:** `npm run check` (D-82).
@@ -72,17 +72,17 @@ To change a decision, change this file first. Then change the documents and the 
 
 ## Scope
 
-- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
+- **D-01** The kit is a template repository for one Cloudflare Worker. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests. It also contains `README.md`, `docs/manual.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 - **D-02** The kit uses these libraries and tools: Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router.
 - **D-03** The kit has no TypeScript source files. All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-80). **(detail)** One generated declaration file, `worker-configuration.d.ts`, is in the repository (D-81).
-- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `README.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call against a deployed Worker, is in `README.md`.
+- **D-04** Coding agents are the main readers of the kit. People are the second group of readers. Each rule for both groups is in `AGENTS.md` or in a recipe file in `docs/recipes/`. `docs/manual.md` links to each of these rules. A recipe that only a person runs, for example a deploy or an admin call against a deployed Worker, is in `docs/manual.md`.
 
-  The steps for the row of the admin controllers are an exception. An agent does these steps, but they are in the section "Admin calls" of `README.md` (D-73).
+  The steps for the row of the admin controllers are an exception. An agent does these steps, but they are in the section "Admin calls" of `docs/manual.md` (D-73).
 
-  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-111). A rule for people is in `README.md` (D-110).
+  **(detail)** Each other rule has one place. A rule for agents is in `AGENTS.md` or in a recipe file in `docs/recipes/` (D-111). A rule for people is in `docs/manual.md` (D-110).
 
 - **D-05** The kit has no admin routes, no generator scripts, no frontend framework, and no D1 database. `htmlPage()` sets two security headers on each HTML page and each error page of the Worker (D-128). **(detail)** The kit also has no authentication of end users, no CORS, and no rate limits. It has no OpenAPI output and no Cloudflare Queues. `AGENTS.md` shows the place for authentication: an authentication guard (D-114, D-135). The JSON responses and the static assets get no security header, and the kit has no file `public/_headers` (D-78, D-128).
-- **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `README.md` gives the steps to rename a project. These steps replace step 1 of the quick start with a clone of the project repository. Their last step removes the section "Rename a project". Then `README.md` describes only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
+- **D-06** The name of the kit is `morning-fire`. The repository is `otar/morning-fire`. The owner marks it as a template repository in the GitHub settings. A new project starts with "Use this template" or with `git clone`. `docs/manual.md` gives the steps to rename a project. In `README.md`, these steps replace the text about the kit with text about the project. They also change the `git clone` command of the quick start. Their last step removes the section "Rename a project" of `docs/manual.md`. Then `README.md` and `docs/manual.md` describe only the project (D-116). **(detail)** For a project from `git clone`, the rename steps also change the remote `origin`.
 - **D-07** **(detail)** The license is MIT, the same as the three libraries.
 
 ## Dependencies
@@ -97,7 +97,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-11** The owner makes the repository `otar/durable-events` public before the kit release. This task is done: the repository is public. **(detail)** On 2026-12-06, the CI workflow (D-90) of the pull request got the repository without GitHub credentials. Thus `npm install` and `npm ci` need no credentials.
 - **D-12** `package-lock.json` comes from npm 10. Thus `npm ci` works with npm 10 and with npm 11 (fact 26). Each step that changes `package-lock.json` runs npm 10, for example `npx npm@10 install`. CI does not check this rule. **(detail)** All other dependencies have exact versions, without `^` or `~`. The repository contains `package-lock.json`. The reason: each new project starts with the versions that the kit tested (D-13).
-- **D-13** `README.md` lists the version of each package. Phase 2 selected the versions of the tools in the second table. Phase 3 does not select new versions.
+- **D-13** `docs/manual.md` lists the version of each package. Phase 2 selected the versions of the tools in the second table. Phase 3 does not select new versions.
 
   **(detail)** The kit starts with the versions of the two tables. The spike passed with the versions of the first table, except itty-router (fact 1). The review kit passed with itty-router 5.0.24 (fact 20). The versions of the second table were the newest versions on 2026-12-05. The check script passed with these versions in the phase 2 review. Phase 3 makes sure that the git install of D-10 works.
 
@@ -128,7 +128,7 @@ To change a decision, change this file first. Then change the documents and the 
 
 - **D-15** **(detail)** `dependencies` contains the packages that the Worker bundle contains: the three libraries, `zod`, and `itty-router`. `devDependencies` contains the tools.
 - **D-16** **(detail)** The kit does not use `@cloudflare/vitest-pool-workers`. This package is deprecated, and it supports only Vitest 4 (fact 19). `AGENTS.md` forbids it, because many guides on the web still use it.
-- **D-17** **(detail)** The kit has no automatic update tool, for example Renovate or Dependabot. `README.md` gives the steps to update a git dependency to a new commit, and a tool to a new version. After an update of `wrangler`, the steps run `npx wrangler types` again (D-81). Each update also changes the version list of D-13.
+- **D-17** **(detail)** The kit has no automatic update tool, for example Renovate or Dependabot. `docs/manual.md` gives the steps to update a git dependency to a new commit, and a tool to a new version. After an update of `wrangler`, the steps run `npx wrangler types` again (D-81). Each update also changes the version list of D-13.
 
 ## Jobs of the libraries
 
@@ -247,7 +247,7 @@ To change a decision, change this file first. Then change the documents and the 
   **(detail)** After a `ConsumerError` from `save()`, the event store contains the events. Thus the response is not a problem response, and nothing runs the command again. The next `save()` of the aggregate or the cron trigger (D-79) delivers the events to the consumers again (fact 17). A `ConsumerError` has the property `aggregateUlid` (fact 32). These rules and limits apply:
   - The body of the 202 response of an API route is always `{ ulid }`. If the 201 body of a create route of a project has more fields, the 202 body does not have these fields.
   - After a response with status 202, the end user must not send the request again (D-36).
-  - The router gives status 202 to each `ConsumerError`, from each source. `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (fact 32). If a controller of a project calls one of them, the controller catches the `ConsumerError` and returns its own response. `README.md` gives this rule for an admin call in a controller. The router gets no second branch for this case.
+  - The router gives status 202 to each `ConsumerError`, from each source. `replay()` and the method `redeliver()` of an aggregate class also throw a `ConsumerError` (fact 32). If a controller of a project calls one of them, the controller catches the `ConsumerError` and returns its own response. `docs/manual.md` gives this rule for an admin call in a controller. The router gets no second branch for this case.
   - A controller of a route for end users does not catch a `ConsumerError`.
   - The kit has no web route for a write. Thus only a test of `toErrorPage()` uses the page with status 202 (D-86).
 
@@ -315,7 +315,7 @@ To change a decision, change this file first. Then change the documents and the 
 
   The test file of the authentication guard is `test/http/guards/authentication.test.js`. It sends three requests with `exports.default.fetch()`: a request to a public route, a request without authentication, and an authenticated request. Each route test of a route that is not public sends an authenticated request (D-86).
 
-  In the kit, "middleware" means only a Zeg middleware function (D-70). `LAYERS` has no row for the admin controllers. The section "Admin calls" of `README.md` gives a row for the file `src/http/controllers/api/admin.js` (D-129).
+  In the kit, "middleware" means only a Zeg middleware function (D-70). `LAYERS` has no row for the admin controllers. The section "Admin calls" of `docs/manual.md` gives a row for the file `src/http/controllers/api/admin.js` (D-129).
 
   **(detail)** An example of the new error code is `UNAUTHENTICATED` with status 401. RFC 9110 requires the header `WWW-Authenticate` in a 401 response. The itty-router docs use the word "middleware" for a function in `before`, and they give it the prefix `with`, for example `withAuthenticatedUser`.
 
@@ -411,9 +411,9 @@ To change a decision, change this file first. Then change the documents and the 
   - `register(email)` throws an Error with the code `DOMAIN_RULE` if the aggregate has a `UserRegistered` event already (D-41). The create flow does not get this error, because `start()` returns an aggregate without events.
   - `changeEmail(email)` throws an Error with the code `NOT_FOUND` if the user does not exist (D-41). The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
   - If the email address is the same, `changeEmail()` returns the aggregate at once and records nothing. Then `save()` stores no event, and the consumers do not run. Thus a repeated `PUT` request gives the same result.
-- **D-53** The example does not make email addresses unique across users. `README.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `README.md` names this pattern. A store can keep the reservations (D-137).
+- **D-53** The example does not make email addresses unique across users. `docs/manual.md` states this limit. **(detail)** A unique value across aggregates needs a separate reservation step. `docs/manual.md` names this pattern. A store can keep the reservations (D-137).
 - **D-54** The Worker exports the `EventStore` class of durable-events. The kit has no subclass of `EventStore`. **(detail)** The reason: a table or a method of a subclass can break the library (facts 6 and 7).
-- **D-55** `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` links to this rule (D-04). **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`.
+- **D-55** `AGENTS.md` says: select the instances before production, because the library does not move stored events. `README.md` and `docs/manual.md` link to this rule (D-04). **(detail)** All aggregates use the default event store instance `'global'`. The kit sets no `jurisdiction` and no `locationHint`.
 - **D-134** An aggregate is synchronous, and it does no input and no output. It decides only from its events and from the arguments of its method. The command handler gives these arguments (D-22). The command handler uses no read-model binding (D-129), and a controller calls only one of `command()` and `query()` (D-135). Thus the code of the kit gives no value of a read model to an aggregate (D-21, D-23).
 
   **(detail)** ESLint finds these forms in `src/aggregates/`: an async function, `await`, a call of `then()`, `catch()`, or `finally()`, and a call of `this.save()` (D-52). It also finds the globals `fetch`, `Promise`, `WebSocket`, `caches`, `setTimeout`, and `setInterval`. An aggregate imports only events and `AggregateRoot` of durable-events (D-129).
@@ -541,8 +541,8 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-74** The kit uses version 1 of `@cloudflare/vite-plugin` and `wrangler.jsonc`. **(detail)** The reason: version 2 is a release candidate, and it reads `cloudflare.config.ts`, a TypeScript file (fact 12).
 - **D-75** **(detail)** `compatibility_date` is `2026-11-01`, the newest date that durable-events tested. The kit sets no compatibility flags. The reason: for a `compatibility_date` of `2026-08-04` or later, `nodejs_compat` is on by default (fact 22).
 - **D-76** **(detail)** `vite.config.js` sets `build.rolldownOptions.output.keepNames` to `true`. The build does not minify. The reason: durable-events stores class names, and a build without `keepNames` can change them (fact 8).
-- **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `README.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
-- **D-78** The Worker serves static assets from `public/`. The API is under `/api`. The section API of `README.md` is the only table of the routes in the documents. `public/index.html` refers to this section, and it has no table of the routes. The reason: before round 19, the page had a second table of the routes, and no tool compared the two tables. The routes files contain the routes of the code (D-47, D-141).
+- **D-77** **(detail)** `wrangler.jsonc` enables observability (logs). Traces stay off. `docs/manual.md` shows how to enable traces. Each log line that the kit code writes is one JSON object, with `console.log()`, `console.warn()`, or `console.error()`. The log lines of the libraries stay as the libraries write them. Each log line of the kit code has the field `message`.
+- **D-78** The Worker serves static assets from `public/`. The API is under `/api`. The section API of `docs/manual.md` is the only table of the routes in the documents. `public/index.html` refers to this section, and it has no table of the routes. The reason: before round 19, the page had a second table of the routes, and no tool compared the two tables. The routes files contain the routes of the code (D-47, D-141).
 
   **(detail)** `public/` contains one `index.html`. `wrangler.jsonc` sets `assets.run_worker_first` to `["/api/*"]`. It sets no `assets.directory`, because the Vite plugin sets it (fact 14). It sets no `assets.binding`, because no code of the Worker reads the assets. A request outside `/api` that matches no asset goes to the Worker, and the web router handles it. If no web route matches, the response is a 404 error page (D-40). A file in `public/` comes before the Worker. Thus a static asset does not get the two headers of `htmlPage()`. The kit has no file `public/_headers` (D-128).
 
@@ -551,7 +551,7 @@ To change a decision, change this file first. Then change the documents and the 
 ## Types, lint, and format
 
 - **D-80** The kit uses TypeScript for a type check of its JavaScript. `jsconfig.json` sets `checkJs` to `true` and `strict` to `false`. The script `typecheck` runs `tsc --noEmit -p jsconfig.json`. **(detail)** `compilerOptions.types` is `["vite/client", "@cloudflare/vitest-plugin/types"]`. `include` contains `src`, `test`, and `worker-configuration.d.ts`. `exclude` contains `test/lint-fixtures` (D-129). In each consumer, the method `handle(event)` has the JSDoc type `import('durable-events').Recorded` for `event`. Each consumer class extends `EventConsumer`, and it is the default export of its file (durable-events README, section Consumers, and fact 3).
-- **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. A local `.dev.vars` or `.env` file can change `worker-configuration.d.ts`. The kit does not add the field `secrets` for this case. `AGENTS.md` and `README.md` refer to the section Secrets of `README.md` (D-93). **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `wrangler types` must run again, for example with `npm run fix` (D-82). Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` file. If this file does not exist, it reads the local `.env` files. If such a file adds names to `worker-configuration.d.ts`, the check script passes locally, but it fails in CI (D-90). A missing export or a syntax error in `src/index.js` also changes `worker-configuration.d.ts`.
+- **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. A local `.dev.vars` or `.env` file can change `worker-configuration.d.ts`. The kit does not add the field `secrets` for this case. `AGENTS.md` and `docs/manual.md` refer to the section Secrets of `docs/manual.md` (D-93). **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `wrangler types` must run again, for example with `npm run fix` (D-82). Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` file. If this file does not exist, it reads the local `.env` files. If such a file adds names to `worker-configuration.d.ts`, the check script passes locally, but it fails in CI (D-90). A missing export or a syntax error in `src/index.js` also changes `worker-configuration.d.ts`.
 - **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. The script `fix` runs `wrangler types`, `eslint --fix --fix-type problem,suggestion,layout .`, and `prettier --write .`, in this order. It does the automatic corrections before the check script. Thus each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs `vitest` in watch mode.
 
   The option `--fix-type` keeps each unused disable comment. Thus `fix` does not delete the disable comment of a self-test file, and ESLint still reports the error (D-129). In `test/lint-fixtures/`, an agent asks the person before it deletes an unused disable comment. In another file of `test/`, an agent or a person deletes it with an edit. Each change of the code of the layer rules needs the approval of the person, except a new error code (D-41, D-129). An approved change also includes the deletion of each self-test line that it permits, with its disable comment.
@@ -681,7 +681,7 @@ To change a decision, change this file first. Then change the documents and the 
 ## CI and deploy
 
 - **D-90** A GitHub Actions workflow runs `npm ci` and `npm run check` on each push to `main` and on each pull request. Each push to `main` gets its own run. A new run for the same pull request stops the older run. On a branch other than `main`, only the pull request of the branch starts a run. The reason: before round 19, a push to a branch with an open pull request started two equal runs. **(detail)** It uses the Node.js version of `.nvmrc`. The concurrency group of a run contains the number of the pull request. For a push to `main`, it contains the commit SHA. Thus a second push to `main` does not stop the run of the first push.
-- **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `README.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
+- **D-91** The deploy is manual: `npm run deploy` runs `vite build`, then `wrangler deploy`. `docs/manual.md` has a recipe for a deploy from GitHub Actions. Some changes need two deploys in production:
   - a new event class before the code that records it
   - a new RPC method, or a new property of a return value, before the code that uses it
   - a schema change that durable-migrations does in two deploys (D-64).
@@ -705,15 +705,15 @@ To change a decision, change this file first. Then change the documents and the 
 
   In phase 3, the owner did not give a token. The owner selected the Cloudflare MCP. Thus the MCP deployed the build through the Workers API, not with Wrangler (fact 25).
 
-- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `README.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`. The secrets recipe adds the names of the secrets to `secrets.required` in `wrangler.jsonc`. For a local `.env` file with only Wrangler variables, for example `CLOUDFLARE_API_TOKEN`, the recipe adds `secrets.required` with an empty list (D-81).
+- **D-93** The kit has no Wrangler environments. Local development and production use the same configuration in `wrangler.jsonc`. The kit needs no secrets. `docs/manual.md` shows `.dev.vars` and `wrangler secret put` for later secrets. It also has a recipe for a staging environment with `CLOUDFLARE_ENV`. The secrets recipe adds the names of the secrets to `secrets.required` in `wrangler.jsonc`. For a local `.env` file with only Wrangler variables, for example `CLOUDFLARE_API_TOKEN`, the recipe adds `secrets.required` with an empty list (D-81).
 
   **(detail)** The reason: a local `.dev.vars` or `.env` file changes the output of `wrangler types`. Without the field `secrets`, `wrangler types --check` fails where this file does not exist, for example in CI (D-81, D-90).
 
 ## Documentation
 
-- **D-73** `README.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `README.md` links to them (D-112).
+- **D-73** `docs/manual.md` shows the admin calls as code recipes. These recipes are for people only (D-04). The recipes for an upcaster with `formerNames`, and for `ETag` with `If-Match` are for both groups. Thus they are recipe files in `docs/recipes/`, and `docs/manual.md` links to them (D-112).
 
-  The steps for the row of the admin controllers are the exception. After the person approves the row, an agent does these steps (D-129). They are in the section "Admin calls" of `README.md`. These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
+  The steps for the row of the admin controllers are the exception. After the person approves the row, an agent does these steps (D-129). They are in the section "Admin calls" of `docs/manual.md`. These steps add the file `admin.js`, the row, and the self-test file. The last step is `npm run lint`.
 
   A run of an admin call against a deployed Worker, for example in production or in staging, stays a task for people (D-04). In `vite dev` and in the tests, an agent can run an admin call.
 
@@ -721,7 +721,14 @@ To change a decision, change this file first. Then change the documents and the 
 
   **(detail)** An example of a run in the tests is the cron test: `scheduled()` calls `redeliver()` and `stats()` (D-86).
 
-- **D-110** `README.md` is for people. It contains the purpose, the quick start, the architecture, the scripts, and the folder layout. It also contains the deploy, the recipes for people (D-17, D-73, D-77, D-91, D-93), and the version list (D-13). It also gives the steps to rename a project (D-06), and links to the rules for both groups (D-04).
+- **D-110** `README.md` and `docs/manual.md` are for people.
+
+  `README.md` introduces the kit. It contains the logo, the pitch, the section "Why Morning Fire?", the quick start, and short code examples. It also contains the everyday scripts, the most important rules before the first deploy to production, and links to the other documents. It is short, and it gives no D-IDs.
+
+  `docs/manual.md` is the manual. It contains the architecture, the scripts, the folder layout, and the API. It also contains the deploy, the recipes for people (D-17, D-73, D-77, D-91, D-93), and the version list (D-13). It also gives the steps to rename a project (D-06), and links to the rules for both groups (D-04).
+
+  **(detail)** The code examples of `README.md` are short copies of the code of the example, without the imports and the comments. The logo is `docs/logo.svg`.
+
 - **D-111** `AGENTS.md` is for coding agents. It contains these parts:
   - the scripts
   - the jobs of the libraries (D-20)
@@ -747,14 +754,14 @@ To change a decision, change this file first. Then change the documents and the 
 - **D-113** The digest of each library rule links to `node_modules/<package>/README.md` and to the docs on GitHub at the pinned commit (D-10). **(detail)** The digest covers the three libraries. The checklist of `AGENTS.md` gives the rules of the kit for zod and itty-router (D-32, D-40).
 - **D-114** `AGENTS.md` shows the place for authentication: one authentication guard for the API router and the web router, in `src/http/guards/authentication.js` (D-121, D-135). The authentication guard makes sure that the request is authenticated. Then it puts the ID of the end user on the request. The controller puts this ID into the message (D-26).
 - **D-115** `CLAUDE.md` contains only the line `@AGENTS.md`. The owner allows this file as an exception to the personal rule about `CLAUDE.md`. **(detail)** The reason: Claude Code before version 2.1.277 reads only `CLAUDE.md`, and the import gives `AGENTS.md` to it. Also, if both files exist, Claude Code reads only `CLAUDE.md` (fact 15).
-- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md` and the flow in its section "Jobs of the libraries" use the names of the example as patterns. The recipe files in `docs/recipes/` also use these names. `README.md` always describes the project.
-- **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. The section "Why Morning Fire?" of `README.md` is the exception. It is a text of the owner, in the words of the owner. An agent does not rewrite it. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
+- **D-116** This file, `docs/decisions.md`, stays in the kit for later agents. In a project, this file records the kit as the project copied it. A project changes it only to add or change a rule, for example for a new error code (D-41, D-43). The rules of `AGENTS.md` and the flow in its section "Jobs of the libraries" use the names of the example as patterns. The recipe files in `docs/recipes/` also use these names. `README.md` and `docs/manual.md` always describe the project.
+- **D-117** All documents and code comments use ASD-STE100 Simplified Technical English. `README.md` is the exception. It uses simple English that is easy to read, but it does not obey all STE rules. The section "Why Morning Fire?" of `README.md` is a text of the owner, in the words of the owner. An agent does not rewrite it. **(detail)** A code comment gives the D-ID of the rule that the code obeys.
 - **D-118** **(detail)** `AGENTS.md` gives these facts and rules about the dev server and `vite preview` (fact 18):
   - `vite dev` prints the endpoints of the Local Explorer API for agents.
   - If only the npm process stops (`npm run dev`, `npm run preview`, `npx`, or `npm exec`), the Node.js process of Vite and the `workerd` process continue to run.
   - To stop `vite dev` or `vite preview`, send SIGTERM to the process group, or to the Node.js process of Vite.
   - After a SIGKILL to the Node.js process of Vite, also stop the `workerd` process.
-- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
+- **D-119** **(detail)** Prettier also formats the Markdown files, with `proseWrap` set to `never`. Thus the format check also covers `README.md`, `docs/manual.md`, `AGENTS.md`, the recipe files in `docs/recipes/`, `CLAUDE.md`, and this file.
 
 ## Folder layout
 
@@ -784,6 +791,8 @@ To change a decision, change this file first. Then change the documents and the 
   test/                 the same folders as src/
     lint-fixtures/      the self-test files of the ESLint rules (D-84, D-129)
   docs/decisions.md     this file
+  docs/manual.md        the manual for people (D-110)
+  docs/logo.svg         the logo in README.md (D-110)
   docs/recipes/         one file for each recipe (D-111)
   ```
 
@@ -1081,3 +1090,9 @@ The facts come from the examination of the libraries, from the spike, from the r
   - No error gets status 410 with the `code` `GONE` (D-43). Status 202 has only one meaning (D-44).
   - A `ConsumerError` always has an event. Thus the router tests make the error with a fake event (D-86, fact 32).
   - D-10, D-22, D-43, D-44, D-73, D-79, D-86, D-112, D-137, D-138, and D-139 changed. The term "Aggregate type" and facts 6, 7, 32, and 39 changed also.
+- Revision 17, 2026-12-23: the answers of round 33. The changes:
+  - `README.md` is now a short introduction, with a logo, a quick start, and short code examples. It uses simple English, not strict STE (D-110, D-117).
+  - The other text of `README.md` moved to the new file `docs/manual.md`. The names of the sections did not change (D-110).
+  - `README.md` calls the project a mini framework. The other documents continue to call it a starter kit.
+  - The rename steps change `README.md` and `docs/manual.md` (D-06).
+  - D-01, D-04, D-06, D-13, D-17, D-44, D-53, D-55, D-73, D-77, D-78, D-81, D-91, D-93, D-110, D-116, D-117, D-119, D-120, and D-135 changed. The term "Recipe" changed also.
